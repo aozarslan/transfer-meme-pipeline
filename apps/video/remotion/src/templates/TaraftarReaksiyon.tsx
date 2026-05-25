@@ -1,5 +1,6 @@
 import { AbsoluteFill, Img, Sequence, staticFile, useCurrentFrame, interpolate, spring, useVideoConfig } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
+import { CharacterAvatar } from "../components/CharacterAvatar";
 
 /**
  * Taraftar Reaksiyon şablonu — Faz 1 MVP versiyonu.
@@ -85,40 +86,50 @@ const SceneCard: React.FC<{ scene: Scene; colorPrimary: string }> = ({ scene, co
       opacity,
       justifyContent: "center",
       alignItems: "center",
-      padding: 80,
+      padding: 60,
     }}>
-      {/* Karakter placeholder kart (Faz 1d'de Flux görselleri buraya gelecek) */}
+      {/* Karakter avatarı + isim plakası */}
       <div style={{
-        width: 700,
-        height: 700,
-        borderRadius: 40,
-        background: "rgba(255,255,255,0.9)",
-        boxShadow: "0 20px 60px rgba(0,0,0,0.4)",
+        width: 760,
+        marginBottom: 50,
+        transform: `translateY(${(1 - slideY) * 40}px)`,
         display: "flex",
         flexDirection: "column",
-        justifyContent: "center",
         alignItems: "center",
-        marginBottom: 60,
-        transform: `translateY(${(1 - slideY) * 40}px)`,
-        border: `8px solid ${colorPrimary}`,
       }}>
+        {/* Daire halka çerçeve */}
         <div style={{
-          fontFamily: "system-ui, -apple-system, sans-serif",
-          fontSize: 120,
-          fontWeight: 800,
-          color: "#222",
-          textAlign: "center",
+          width: 640,
+          height: 640,
+          borderRadius: "50%",
+          background: `linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.85) 100%)`,
+          boxShadow: `0 20px 60px rgba(0,0,0,0.5), inset 0 0 0 12px ${colorPrimary}`,
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          overflow: "hidden",
         }}>
-          {scene.character.charAt(0)}
+          <div style={{ width: 580, height: 580 }}>
+            <CharacterAvatar
+              name={scene.character}
+              emotion={scene.emotion}
+              talking={true}
+            />
+          </div>
         </div>
+        {/* İsim plakası */}
         <div style={{
+          marginTop: -30,
+          background: colorPrimary,
+          color: "#fff",
+          padding: "16px 44px",
+          borderRadius: 999,
           fontFamily: "system-ui, -apple-system, sans-serif",
           fontSize: 42,
-          fontWeight: 700,
-          color: "#444",
-          marginTop: 20,
-          textAlign: "center",
-          padding: "0 40px",
+          fontWeight: 800,
+          letterSpacing: 0.5,
+          boxShadow: "0 8px 20px rgba(0,0,0,0.4)",
+          textShadow: "0 2px 4px rgba(0,0,0,0.3)",
         }}>
           {scene.character}
         </div>
