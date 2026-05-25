@@ -25,13 +25,12 @@ REMOTION_DIR = Path(__file__).resolve().parent / "remotion"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "output"
 
 # Şablon → Remotion composition id eşlemesi
-# Henüz implement edilmemiş şablonlar fallback olarak taraftar-reaksiyon kullanır
 COMPOSITION_IDS = {
     ScenarioTemplate.TARAFTAR_REAKSIYON: "taraftar-reaksiyon",
-    ScenarioTemplate.BREAKING_NEWS: "taraftar-reaksiyon",       # TODO
-    ScenarioTemplate.KULUP_TOPLANTISI: "taraftar-reaksiyon",    # TODO
-    ScenarioTemplate.IC_SES: "taraftar-reaksiyon",              # TODO
-    ScenarioTemplate.PART_SERISI: "taraftar-reaksiyon",         # TODO
+    ScenarioTemplate.BREAKING_NEWS: "breaking-news",
+    ScenarioTemplate.KULUP_TOPLANTISI: "kulup-toplantisi",
+    ScenarioTemplate.IC_SES: "ic-ses",
+    ScenarioTemplate.PART_SERISI: "part-serisi",
 }
 
 
