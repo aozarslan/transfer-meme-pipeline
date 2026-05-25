@@ -10,6 +10,9 @@ export type Scene = {
   visual_note?: string;
   duration_ms: number;
   emotion?: string;
+  /** Public folder altında ses dosyası yolu (örn. "audio/abc123.mp3") */
+  audio_url?: string;
+  audio_duration_ms?: number;
 };
 
 export type ScenarioProps = {

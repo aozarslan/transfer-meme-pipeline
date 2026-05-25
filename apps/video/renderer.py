@@ -6,6 +6,7 @@ ve `npx remotion render` subprocess'ini çalıştırır.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import unicodedata
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from apps.scenario.matcher import match_clubs
+from apps.tts import synthesize
 from shared.db.models import Scenario, ScenarioTemplate
 from shared.utils.logging import get_logger
 
@@ -52,17 +54,73 @@ def _slug(text: str) -> str:
     )
 
 
-def build_props(scenario: Scenario, session: Session) -> dict:
+def _probe_duration_ms(audio_path: Path) -> int:
+    """ffprobe ile mp3 süresini ms olarak döndür."""
+    result = subprocess.run(
+        [
+            "ffprobe", "-v", "error",
+            "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1",
+            str(audio_path),
+        ],
+        capture_output=True, text=True,
+    )
+    try:
+        return int(float(result.stdout.strip()) * 1000)
+    except (ValueError, TypeError):
+        return 0
+
+
+def _generate_scene_audio(scenes: list[dict], remotion_dir: Path) -> list[dict]:
+    """Her sahne için TTS üret, audio_url + gerçek süreyi ekle.
+
+    Audio dosyaları Remotion'ın public/audio/ klasörüne kopyalanır ki
+    staticFile() ile erişilebilsin.
+    """
+    public_audio = remotion_dir / "public" / "audio"
+    public_audio.mkdir(parents=True, exist_ok=True)
+
+    enriched: list[dict] = []
+    for scene in scenes:
+        dialog = (scene.get("dialog") or "").strip()
+        if not dialog:
+            enriched.append(scene)
+            continue
+
+        tts = synthesize(dialog, scene.get("character"))
+        # public/audio/'a kopyala (Remotion bu klasörü serve ediyor)
+        local_name = tts.output_path.name
+        public_path = public_audio / local_name
+        if not public_path.exists():
+            shutil.copy(tts.output_path, public_path)
+
+        actual_ms = _probe_duration_ms(public_path)
+        # Görsel süreyi konuşma süresine + 600ms buffer'a uydur
+        visual_ms = max(actual_ms + 600, 2500)
+
+        enriched_scene = dict(scene)
+        enriched_scene["audio_url"] = f"audio/{local_name}"
+        enriched_scene["audio_duration_ms"] = actual_ms
+        enriched_scene["duration_ms"] = visual_ms
+        enriched.append(enriched_scene)
+
+    return enriched
+
+
+def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dict:
     """Scenario'yu Remotion'ın beklediği props JSON formatına çevir."""
     news = scenario.news
     text = f"{news.title} {news.content or ''}"
     clubs = match_clubs(text, session)
     primary_club = clubs[0] if clubs else None
 
+    scenes = _generate_scene_audio(scenario.scenes or [], remotion_dir)
+    total_ms = sum(s.get("duration_ms", 0) for s in scenes)
+
     return {
         "title": scenario.title,
-        "duration_seconds": scenario.duration_seconds,
-        "scenes": scenario.scenes or [],
+        "duration_seconds": round(total_ms / 1000),
+        "scenes": scenes,
         "caption": _try_field(scenario.raw_response, "caption"),
         "hashtags": _try_field(scenario.raw_response, "hashtags") or [],
         "club_slug": _slug(primary_club.name) if primary_club else None,
@@ -88,7 +146,7 @@ def render_scenario(scenario: Scenario, session: Session, *, output_name: str | 
         )
 
     composition_id = COMPOSITION_IDS[scenario.template]
-    props = build_props(scenario, session)
+    props = build_props(scenario, session, REMOTION_DIR)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     output_filename = output_name or f"scenario_{scenario.id}_{composition_id}.mp4"

@@ -1,4 +1,4 @@
-import { AbsoluteFill, Img, Sequence, staticFile, useCurrentFrame, interpolate, spring, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame, interpolate, spring, useVideoConfig } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
 import { CharacterAvatar } from "../components/CharacterAvatar";
 
@@ -44,6 +44,9 @@ export const TaraftarReaksiyon: React.FC<ScenarioProps> = (props) => {
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={duration}>
             <SceneCard scene={scene} colorPrimary={props.color_primary || "#fff"} />
+            {scene.audio_url && (
+              <Audio src={staticFile(scene.audio_url)} />
+            )}
           </Sequence>
         );
       })}
