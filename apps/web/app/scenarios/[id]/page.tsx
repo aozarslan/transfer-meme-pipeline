@@ -15,6 +15,8 @@ import {
   Trash2,
   Save,
   XCircle,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import {
   api,
@@ -51,6 +53,9 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
   const [editTitle, setEditTitle] = useState("");
   const [editScenes, setEditScenes] = useState<Scene[]>([]);
   const [saving, setSaving] = useState(false);
+
+  // Görünüm modu (liste / storyboard grid)
+  const [viewMode, setViewMode] = useState<"list" | "storyboard">("list");
 
   const load = async () => {
     try {
@@ -207,12 +212,39 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               <MessageSquare className="w-4 h-4" /> Sahneler ({isEditing ? editScenes.length : scenario.scenes.length})
             </h2>
             {!isEditing ? (
-              <button
-                onClick={startEdit}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10"
-              >
-                <Pencil className="w-3.5 h-3.5" /> Düzenle
-              </button>
+              <div className="flex items-center gap-1">
+                {/* Görünüm toggle */}
+                <div className="flex bg-[var(--color-surface-2)] rounded-lg p-0.5 mr-2">
+                  <button
+                    onClick={() => setViewMode("list")}
+                    className={
+                      "px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-colors " +
+                      (viewMode === "list"
+                        ? "bg-[var(--color-surface)] text-[var(--color-accent)]"
+                        : "text-[var(--color-text-muted)]")
+                    }
+                  >
+                    <List className="w-3.5 h-3.5" /> Liste
+                  </button>
+                  <button
+                    onClick={() => setViewMode("storyboard")}
+                    className={
+                      "px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-colors " +
+                      (viewMode === "storyboard"
+                        ? "bg-[var(--color-surface)] text-[var(--color-accent)]"
+                        : "text-[var(--color-text-muted)]")
+                    }
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" /> Storyboard
+                  </button>
+                </div>
+                <button
+                  onClick={startEdit}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Düzenle
+                </button>
+              </div>
             ) : (
               <div className="flex items-center gap-2">
                 <button
@@ -233,8 +265,8 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
             )}
           </div>
 
-          {(isEditing ? editScenes : scenario.scenes).map((sc, idx) =>
-            isEditing ? (
+          {isEditing ? (
+            editScenes.map((sc, idx) => (
               <SceneEditCard
                 key={idx}
                 idx={idx}
@@ -243,9 +275,15 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
                 onChange={(patch) => updateScene(idx, patch)}
                 onDelete={() => deleteScene(idx)}
               />
-            ) : (
-              <SceneViewCard key={sc.scene_id} scene={sc} />
-            )
+            ))
+          ) : viewMode === "list" ? (
+            scenario.scenes.map((sc) => <SceneViewCard key={sc.scene_id} scene={sc} />)
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {scenario.scenes.map((sc) => (
+                <StoryboardCard key={sc.scene_id} scene={sc} characters={characters} />
+              ))}
+            </div>
           )}
 
           {isEditing && (
@@ -357,6 +395,42 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
             )}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// --- Storyboard kartı (görsel grid) ---
+function StoryboardCard({ scene, characters }: { scene: Scene; characters: Character[] }) {
+  const char = characters.find((c) => c.name === scene.character);
+  const hasImage = char?.has_image && char.image_url;
+  return (
+    <div className="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] overflow-hidden hover:border-[var(--color-accent)] transition-colors">
+      <div className="relative aspect-[16/9] bg-gradient-to-br from-[var(--color-surface-2)] to-[var(--color-bg)] flex items-center justify-center">
+        {hasImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`/api/characters/${char.id}/image`}
+            alt={char.name}
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        ) : (
+          <div className="text-4xl font-bold text-[var(--color-text-muted)]">{scene.character.split(" ").map(p => p[0]).join("")}</div>
+        )}
+        <div className="absolute top-2 left-2 bg-[var(--color-accent)] text-black text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">
+          {scene.scene_id}
+        </div>
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 to-transparent p-3">
+          <div className="font-bold text-sm text-white">{scene.character}</div>
+          <div className="text-[11px] text-[var(--color-text-muted)] flex items-center gap-1.5 flex-wrap">
+            {scene.emotion && <span>{scene.emotion}</span>}
+            {scene.gesture && <span>• {scene.gesture}</span>}
+            <span>• {scene.duration_ms}ms</span>
+          </div>
+        </div>
+      </div>
+      <div className="p-3">
+        <p className="text-sm italic line-clamp-3">"{scene.dialog}"</p>
       </div>
     </div>
   );

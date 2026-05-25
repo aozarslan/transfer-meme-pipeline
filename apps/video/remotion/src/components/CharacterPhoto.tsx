@@ -12,6 +12,7 @@
  */
 import { interpolate, useCurrentFrame, useVideoConfig, spring, Img, staticFile, AbsoluteFill } from "remotion";
 import type { Gesture, WordBoundary } from "../types";
+import { getActiveViseme, getVisemeShape } from "../lib/visemes";
 
 export interface CharacterPhotoProps {
   imageUrl: string;
@@ -95,28 +96,49 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
     tilt = 14; bobY = 10;
   } else if (gesture === "shrug") bobY = -8;
 
-  // --- Mouth openness ---
+  // --- Viseme-based mouth shape ---
+  // En iyi: viseme'den şekil + amplitude'den dinamik öğelerle harmanlamak
   let mouthOpenness: number;
+  let mouthWidth = 0.55; // genişlik (REST default)
+  let lipPress = 0;
+  let teethVisible = 0;
+
   if (!talking) {
-    mouthOpenness = 0.1;
-  } else if (audioAmplitudes && audioAmplitudes.length > 0) {
-    const start = Math.max(0, ampIdx - 2);
-    const recent = audioAmplitudes.slice(start, ampIdx + 1);
-    const smoothed = recent.reduce((a, b) => a + b, 0) / recent.length;
-    mouthOpenness = Math.min(1.0, smoothed * 1.2);
-  } else if (wordBoundaries && wordBoundaries.length > 0) {
-    const active = wordBoundaries.find((wb) => currentMs >= wb.start_ms && currentMs < wb.start_ms + wb.duration_ms);
-    if (active) {
-      const wp = (currentMs - active.start_ms) / active.duration_ms;
-      mouthOpenness = 0.2 + Math.sin(wp * Math.PI) * 0.6;
-    } else {
-      mouthOpenness = 0.1;
-    }
+    mouthOpenness = 0.05;
+    mouthWidth = 0.55;
   } else {
-    mouthOpenness = frame % 8 < 4 ? 0.6 : 0.2;
+    // Viseme bul (word boundaries varsa)
+    const viseme = getActiveViseme(wordBoundaries, currentMs);
+    const shape = getVisemeShape(viseme);
+    mouthOpenness = shape.openness;
+    mouthWidth = shape.widthRatio;
+    lipPress = shape.lipPress;
+    teethVisible = shape.teethVisible;
+
+    // Audio amplitude varsa viseme'in baseline'ı + amplitude varyasyonu
+    if (audioAmplitudes && audioAmplitudes.length > 0) {
+      const start = Math.max(0, ampIdx - 1);
+      const recent = audioAmplitudes.slice(start, ampIdx + 1);
+      const smoothed = recent.reduce((a, b) => a + b, 0) / recent.length;
+      // Vokal harflerde amplitude'i ön plana al, konsonantlarda viseme şeklini koru
+      const vowelLike = viseme === "A" || viseme === "I" || viseme === "O" || viseme === "U";
+      if (vowelLike) {
+        mouthOpenness = Math.min(1.0, mouthOpenness * 0.5 + smoothed * 0.8);
+      } else {
+        // Konsonant — viseme şeklini koru, sadece minik scale
+        mouthOpenness = Math.min(1.0, mouthOpenness + smoothed * 0.15);
+      }
+    }
   }
-  if (gesture === "laugh") mouthOpenness = Math.max(mouthOpenness, 0.65);
-  if (gesture === "facepalm") mouthOpenness = 0.1;
+  if (gesture === "laugh") {
+    mouthOpenness = Math.max(mouthOpenness, 0.75);
+    mouthWidth = 1.0;
+    teethVisible = 1.0;
+  }
+  if (gesture === "facepalm") {
+    mouthOpenness = 0.05;
+    lipPress = 0.5;
+  }
 
   const mx = mouthBox.x * 100;
   const my = mouthBox.y * 100;
@@ -160,7 +182,7 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           }}
         />
 
-        {/* Animasyonlu ağız */}
+        {/* Animasyonlu ağız — viseme-aware */}
         <div style={{
           position: "absolute",
           left: `${mx}%`,
@@ -168,41 +190,70 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           width: `${mw}%`,
           height: `${mh}%`,
         }}>
-          <div style={{
-            position: "absolute",
-            left: "10%",
-            top: `${50 - mouthOpenness * 28}%`,
-            width: "80%",
-            height: `${mouthOpenness * 56}%`,
-            background: "#2a0808",
-            borderRadius: "50%",
-            boxShadow: "inset 0 -4px 8px rgba(0,0,0,0.5), 0 0 6px rgba(0,0,0,0.4)",
-            transition: "all 30ms linear",
-          }}>
-            {mouthOpenness > 0.55 && (
-              <div style={{
-                position: "absolute",
-                left: "12%",
-                top: "12%",
-                width: "76%",
-                height: "20%",
-                background: "rgba(255, 248, 220, 0.95)",
-                borderRadius: "20%",
-              }} />
-            )}
-            {mouthOpenness > 0.4 && (
-              <div style={{
-                position: "absolute",
-                left: "30%",
-                bottom: "8%",
-                width: "40%",
-                height: "30%",
-                background: "#7a2020",
-                borderRadius: "50%",
-                opacity: 0.7,
-              }} />
-            )}
-          </div>
+          {/* Viseme şekli — width ve height ayrı ayrı kontrol */}
+          {(() => {
+            // Genişlik (mouthWidth=1.0 → kutunun %95'i, =0.4 → %38'i)
+            const widthPct = mouthWidth * 95;
+            const heightPct = mouthOpenness * 60;
+            const leftOffset = (100 - widthPct) / 2;
+            const topOffset = 50 - heightPct / 2;
+            return (
+              <>
+                {/* Ağız oyuğu (siyah oval) */}
+                <div style={{
+                  position: "absolute",
+                  left: `${leftOffset}%`,
+                  top: `${topOffset}%`,
+                  width: `${widthPct}%`,
+                  height: `${heightPct}%`,
+                  background: "#2a0808",
+                  borderRadius: "50% / 60%",
+                  boxShadow: "inset 0 -4px 8px rgba(0,0,0,0.5), 0 0 6px rgba(0,0,0,0.4)",
+                  transition: "all 30ms linear",
+                }}>
+                  {/* Diş şeridi — teethVisible'a göre */}
+                  {teethVisible > 0.15 && heightPct > 8 && (
+                    <div style={{
+                      position: "absolute",
+                      left: "8%",
+                      top: "10%",
+                      width: "84%",
+                      height: `${teethVisible * 35}%`,
+                      background: `rgba(255, 248, 220, ${0.5 + teethVisible * 0.5})`,
+                      borderRadius: "20%",
+                    }} />
+                  )}
+                  {/* Dil (alt) — sadece geniş açık viseme'lerde */}
+                  {mouthOpenness > 0.45 && heightPct > 15 && (
+                    <div style={{
+                      position: "absolute",
+                      left: "28%",
+                      bottom: "8%",
+                      width: "44%",
+                      height: "32%",
+                      background: "#7a2020",
+                      borderRadius: "60% 60% 40% 40%",
+                      opacity: 0.75,
+                    }} />
+                  )}
+                </div>
+
+                {/* Üst dudak ipucu — bilabial (M/B/P) için */}
+                {lipPress > 0.5 && (
+                  <div style={{
+                    position: "absolute",
+                    left: `${leftOffset - 2}%`,
+                    top: `${topOffset - 3}%`,
+                    width: `${widthPct + 4}%`,
+                    height: "8%",
+                    background: "rgba(180, 80, 70, 0.6)",
+                    borderRadius: "50%",
+                    filter: "blur(1px)",
+                  }} />
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
 

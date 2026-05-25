@@ -58,6 +58,33 @@ def _slug(text: str) -> str:
     )
 
 
+def _normalize_audio_loudness(audio_path: Path) -> None:
+    """ffmpeg loudnorm filter ile TTS mp3'lerini -14 LUFS'a normalize et.
+
+    Karakterler arası ses seviyesi farkını gider. İdempotent: tekrar çağırılırsa
+    aynı sonucu verir (loudnorm sabit hedefe doğru).
+    """
+    if not audio_path.exists():
+        return
+    tmp = audio_path.with_suffix(".norm.mp3")
+    try:
+        result = subprocess.run(
+            [
+                "ffmpeg", "-y", "-v", "error", "-i", str(audio_path),
+                "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+                "-ar", "44100", "-b:a", "128k",
+                str(tmp),
+            ],
+            capture_output=True, text=True, timeout=15,
+        )
+        if result.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1024:
+            tmp.replace(audio_path)
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        # normalize fail olursa orijinali bırak
+        if tmp.exists():
+            tmp.unlink()
+
+
 def _probe_duration_ms(audio_path: Path) -> int:
     """ffprobe ile mp3 süresini ms olarak döndür."""
     result = subprocess.run(
@@ -165,6 +192,10 @@ def _generate_scene_audio(scenes: list[dict], remotion_dir: Path) -> list[dict]:
             continue
 
         tts = synthesize(dialog, scene.get("character"))
+        # Audio loudness normalize (karakter arası ses seviyesi farkı için)
+        # Idempotent — TTS yeni üretildiyse normalize, cache'liyse skip
+        if not tts.cached:
+            _normalize_audio_loudness(tts.output_path)
         # public/audio/'a kopyala (Remotion bu klasörü serve ediyor)
         local_name = tts.output_path.name
         public_path = public_audio / local_name

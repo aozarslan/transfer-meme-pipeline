@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Film, Eye, Plus, Zap, CheckCircle2 } from "lucide-react";
-import { api, type ScenarioItem, type RenderQueueStatus } from "@/lib/api";
+import { api, type ScenarioItem, type RenderQueueStatus, type Character } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 
 const TEMPLATES: Record<string, string> = {
@@ -14,11 +14,58 @@ const TEMPLATES: Record<string, string> = {
   part_serisi: "Part Serisi",
 };
 
+// Karakter görsel cache — sayfa açılınca bir kez yüklenir
+const characterImageCache = new Map<string, string | null>();
+
+function SceneAvatar({ character, sceneNo }: { character: string; sceneNo: number }) {
+  const cached = characterImageCache.get(character);
+  if (cached) {
+    return (
+      <div className="relative" title={character}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={cached}
+          alt={character}
+          className="w-9 h-9 rounded-full object-cover border-2 border-[var(--color-border)] hover:border-[var(--color-accent)] transition-colors"
+        />
+        <div className="absolute -bottom-1 -right-1 bg-[var(--color-accent)] text-black text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+          {sceneNo}
+        </div>
+      </div>
+    );
+  }
+  // Fallback initials
+  const initial = character.split(" ").map((p) => p[0]).slice(0, 2).join("");
+  return (
+    <div
+      className="w-9 h-9 rounded-full bg-[var(--color-surface-2)] border-2 border-[var(--color-border)] flex items-center justify-center text-[10px] font-bold text-[var(--color-text-muted)] relative"
+      title={character}
+    >
+      {initial}
+      <div className="absolute -bottom-1 -right-1 bg-[var(--color-accent)] text-black text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+        {sceneNo}
+      </div>
+    </div>
+  );
+}
+
 export default function ScenariosPage() {
   const [items, setItems] = useState<ScenarioItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<RenderQueueStatus | null>(null);
+
+  // Karakter cache'ini doldur
+  useEffect(() => {
+    (async () => {
+      try {
+        const chars = await api.characters.list();
+        chars.forEach((c) => {
+          characterImageCache.set(c.name, c.has_image ? api.characters.imageUrl(c.id) : null);
+        });
+      } catch {/* ignore */}
+    })();
+  }, []);
 
   const load = async () => {
     setLoading(true);
@@ -174,20 +221,15 @@ export default function ScenariosPage() {
                 <Eye className="w-4 h-4 text-[var(--color-text-muted)] shrink-0 mt-1" />
               </div>
 
-              {/* Sahne özeti */}
-              <div className="flex flex-wrap gap-2 mt-3">
-                {s.scenes.slice(0, 4).map((sc) => (
-                  <span
-                    key={sc.scene_id}
-                    className="text-xs px-2 py-1 rounded-md bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
-                  >
-                    {sc.character}
-                  </span>
+              {/* Storyboard önizleme — karakter avatarı + sahne numarası */}
+              <div className="flex items-center gap-1.5 mt-3 -ml-1">
+                {s.scenes.slice(0, 6).map((sc) => (
+                  <SceneAvatar key={sc.scene_id} character={sc.character} sceneNo={sc.scene_id} />
                 ))}
-                {s.scenes.length > 4 && (
-                  <span className="text-xs px-2 py-1 rounded-md bg-[var(--color-surface-2)] text-[var(--color-text-muted)]">
-                    +{s.scenes.length - 4}
-                  </span>
+                {s.scenes.length > 6 && (
+                  <div className="w-9 h-9 rounded-full bg-[var(--color-surface-2)] border-2 border-[var(--color-border)] flex items-center justify-center text-[10px] font-bold text-[var(--color-text-muted)]">
+                    +{s.scenes.length - 6}
+                  </div>
                 )}
               </div>
             </Link>
