@@ -9,6 +9,7 @@ import {
   Users,
   Activity,
   Settings,
+  ImageIcon,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -17,6 +18,7 @@ const NAV = [
   { href: "/news", label: "Haberler", icon: Newspaper },
   { href: "/scenarios", label: "Senaryolar", icon: Clapperboard },
   { href: "/clubs", label: "Kulüpler", icon: Users },
+  { href: "/assets", label: "Galeri", icon: ImageIcon },
   { href: "/settings", label: "Ayarlar", icon: Settings },
 ];
 

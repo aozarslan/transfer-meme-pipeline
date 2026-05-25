@@ -155,6 +155,33 @@ export const api = {
     status: () => request<RenderQueueStatus>(`/render-queue/status`),
   },
 
+  autoPipeline: {
+    start: (params?: { score_limit?: number; min_score?: number; max_scenarios?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.score_limit) q.set("score_limit", String(params.score_limit));
+      if (params?.min_score) q.set("min_score", String(params.min_score));
+      if (params?.max_scenarios) q.set("max_scenarios", String(params.max_scenarios));
+      return request<{ status: string }>(`/auto-pipeline?${q}`, { method: "POST" });
+    },
+    status: () => request<{
+      running: boolean;
+      stage: string | null;
+      ingested: number;
+      scored: number;
+      generated: number;
+      errors: string[];
+    }>(`/auto-pipeline/status`),
+  },
+
+  activity: () => request<Array<{
+    type: string;
+    timestamp: string;
+    title: string;
+    extra: string;
+    link: string;
+    icon: string;
+  }>>(`/activity`),
+
   settings: {
     get: () => request<{
       environment: string;
@@ -213,6 +240,11 @@ export const api = {
       }),
     render: (id: number) =>
       request<{ status: string }>(`/scenarios/${id}/render`, { method: "POST" }),
+    remix: (id: number, template: string) =>
+      request<ScenarioItem>(`/scenarios/${id}/remix`, {
+        method: "POST",
+        body: JSON.stringify({ template }),
+      }),
     videoUrl: (id: number) => `${API_BASE}/scenarios/${id}/video`,
     thumbnailUrl: (id: number) => `${API_BASE}/scenarios/${id}/thumbnail`,
   },

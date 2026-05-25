@@ -571,6 +571,47 @@ def create_scenario_manual(req: ScenarioCreateRequest) -> ScenarioOut:
         return ScenarioOut.from_orm(sc)
 
 
+class RemixRequest(BaseModel):
+    template: Literal[
+        "breaking_news", "kulup_toplantisi", "ic_ses", "taraftar_reaksiyon", "part_serisi"
+    ]
+
+
+@app.post("/api/scenarios/{scenario_id}/remix")
+def remix_scenario(scenario_id: int, req: RemixRequest) -> ScenarioOut:
+    """Mevcut senaryoyu kopyala, sadece template'i değiştir.
+    Replikler aynı kalır → farklı şablonda farklı sahneleme.
+    """
+    with session_scope() as s:
+        original = s.get(Scenario, scenario_id)
+        if not original:
+            raise HTTPException(404, "Senaryo bulunamadı")
+
+        new_template = ScenarioTemplate(req.template)
+        if original.template == new_template:
+            raise HTTPException(400, "Aynı şablon — remix anlamsız")
+
+        # Sahneleri kopyala (audio_url + amplitudes dahil — TTS cache hit)
+        new_scenes = [dict(sc) for sc in (original.scenes or [])]
+
+        copy = Scenario(
+            news_id=original.news_id,
+            template=new_template,
+            title=f"{original.title} (remix)",
+            duration_seconds=original.duration_seconds,
+            scenes=new_scenes,
+            status=ScenarioStatus.DRAFT,
+            model=original.model,
+            humor_level=original.humor_level,
+            raw_prompt=original.raw_prompt,
+            raw_response=original.raw_response,
+        )
+        s.add(copy)
+        s.flush()
+        log.info(f"[cyan]Remix:[/] #{scenario_id} → #{copy.id} ({new_template.value})")
+        return ScenarioOut.from_orm(copy)
+
+
 @app.post("/api/scenarios/{scenario_id}/render")
 def post_render(scenario_id: int, background: BackgroundTasks) -> dict:
     """Render'ı arka planda başlat. Frontend polling ile durumu izleyebilir."""
@@ -1009,6 +1050,139 @@ def get_character_image(character_id: int):
             raise HTTPException(404, "Dosya bulunamadı")
         media = "image/png" if p.suffix == ".png" else "image/jpeg" if p.suffix == ".jpg" else "image/webp"
         return FileResponse(p, media_type=media)
+
+
+AUTO_PIPELINE_STATE: dict = {
+    "running": False,
+    "stage": None,  # "ingest" | "score" | "generate" | "done"
+    "ingested": 0,
+    "scored": 0,
+    "generated": 0,
+    "errors": [],
+}
+
+
+@app.post("/api/auto-pipeline")
+def trigger_auto_pipeline(
+    background: BackgroundTasks,
+    score_limit: int = Query(15, ge=1, le=50),
+    min_score: float = Query(7.0, ge=0, le=10),
+    max_scenarios: int = Query(5, ge=1, le=20),
+) -> dict:
+    """Tam otomatik içerik pipeline'ı:
+      1. Aktif kaynaklardan haber çek (ingest)
+      2. En yeni N skorsuz haberi viral skor hesapla
+      3. min_score üstü olanlar için senaryo üret (max_scenarios kadar)
+
+    Dashboard'da tek tık ile günlük içerik üretim.
+    """
+    if AUTO_PIPELINE_STATE["running"]:
+        return {"status": "already_running", **AUTO_PIPELINE_STATE}
+
+    AUTO_PIPELINE_STATE.update({
+        "running": True,
+        "stage": "ingest",
+        "ingested": 0,
+        "scored": 0,
+        "generated": 0,
+        "errors": [],
+    })
+
+    def _run() -> None:
+        try:
+            # 1. Ingest
+            AUTO_PIPELINE_STATE["stage"] = "ingest"
+            summary = run_ingestion()
+            AUTO_PIPELINE_STATE["ingested"] = summary.total_new
+
+            # 2. Score skorsuz haberlerden N tanesini
+            AUTO_PIPELINE_STATE["stage"] = "score"
+            with session_scope() as s:
+                pending = s.scalars(
+                    select(News)
+                    .where(News.viral_score.is_(None))
+                    .order_by(desc(News.fetched_at))
+                    .limit(score_limit)
+                ).all()
+                for n in pending:
+                    try:
+                        score_news_and_save(n, s)
+                        AUTO_PIPELINE_STATE["scored"] += 1
+                    except Exception as exc:
+                        AUTO_PIPELINE_STATE["errors"].append(f"score {n.id}: {str(exc)[:100]}")
+
+            # 3. Generate scenarios for high-score news (en yeni)
+            AUTO_PIPELINE_STATE["stage"] = "generate"
+            with session_scope() as s:
+                viral = s.scalars(
+                    select(News)
+                    .where(News.viral_score >= min_score)
+                    .where(News.is_transfer.is_(True))
+                    # Daha önce senaryo üretilmemişse
+                    .where(News.status != NewsStatus.GENERATED)
+                    .order_by(desc(News.viral_score), desc(News.fetched_at))
+                    .limit(max_scenarios)
+                ).all()
+                for n in viral:
+                    try:
+                        generate_scenario(n, s)
+                        n.status = NewsStatus.GENERATED
+                        s.flush()
+                        AUTO_PIPELINE_STATE["generated"] += 1
+                    except Exception as exc:
+                        AUTO_PIPELINE_STATE["errors"].append(f"gen {n.id}: {str(exc)[:100]}")
+
+            AUTO_PIPELINE_STATE["stage"] = "done"
+        finally:
+            AUTO_PIPELINE_STATE["running"] = False
+
+    background.add_task(_run)
+    return {"status": "started", "score_limit": score_limit, "min_score": min_score, "max_scenarios": max_scenarios}
+
+
+@app.get("/api/auto-pipeline/status")
+def auto_pipeline_status() -> dict:
+    return AUTO_PIPELINE_STATE
+
+
+@app.get("/api/activity")
+def recent_activity(limit: int = Query(20, le=50)) -> list[dict]:
+    """Son aktivite feed: haber çekildi, senaryo üretildi, vs.
+    Veritabanından zaman bazlı liste.
+    """
+    activities: list[dict] = []
+    with session_scope() as s:
+        # Son haberler
+        recent_news = s.scalars(
+            select(News).order_by(desc(News.fetched_at)).limit(limit)
+        ).all()
+        for n in recent_news:
+            activities.append({
+                "type": "news",
+                "timestamp": n.fetched_at.isoformat() if n.fetched_at else "",
+                "title": n.title[:120],
+                "extra": n.source.name if n.source else "?",
+                "link": f"/news",
+                "icon": "rss",
+            })
+
+        # Son senaryolar
+        recent_scenarios = s.scalars(
+            select(Scenario).order_by(desc(Scenario.created_at)).limit(limit)
+        ).all()
+        for sc in recent_scenarios:
+            activities.append({
+                "type": "scenario",
+                "timestamp": sc.created_at.isoformat() if sc.created_at else "",
+                "title": sc.title[:120],
+                "extra": f"{sc.template.value} / {sc.status.value}",
+                "link": f"/scenarios/{sc.id}",
+                "icon": "clapperboard",
+            })
+
+    # Timestamp'e göre sırala (desc)
+    activities.sort(key=lambda a: a["timestamp"], reverse=True)
+    return activities[:limit]
 
 
 @app.get("/api/settings")

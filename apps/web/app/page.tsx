@@ -9,15 +9,23 @@ import {
   Trophy,
   Rss,
   RefreshCcw,
+  Zap,
+  Activity,
 } from "lucide-react";
+import Link from "next/link";
 import { api, type Stats } from "@/lib/api";
 import { StatCard } from "@/components/StatCard";
+
+type Activity = { type: string; timestamp: string; title: string; extra: string; link: string; icon: string };
+type AutoStatus = { running: boolean; stage: string | null; ingested: number; scored: number; generated: number; errors: string[] };
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ingesting, setIngesting] = useState(false);
+  const [autoPipeline, setAutoPipeline] = useState<AutoStatus | null>(null);
+  const [activity, setActivity] = useState<Activity[]>([]);
 
   const fetchStats = async () => {
     try {
@@ -31,9 +39,27 @@ export default function DashboardPage() {
     }
   };
 
+  const fetchActivity = async () => {
+    try {
+      setActivity(await api.activity());
+    } catch {/* ignore */}
+  };
+
+  const fetchAutoStatus = async () => {
+    try {
+      setAutoPipeline(await api.autoPipeline.status());
+    } catch {/* ignore */}
+  };
+
   useEffect(() => {
     fetchStats();
-    const id = setInterval(fetchStats, 8000);
+    fetchActivity();
+    fetchAutoStatus();
+    const id = setInterval(() => {
+      fetchStats();
+      fetchActivity();
+      fetchAutoStatus();
+    }, 8000);
     return () => clearInterval(id);
   }, []);
 
@@ -47,6 +73,15 @@ export default function DashboardPage() {
     }
   };
 
+  const triggerAutoPipeline = async () => {
+    try {
+      await api.autoPipeline.start({ score_limit: 15, min_score: 7, max_scenarios: 5 });
+      setTimeout(fetchAutoStatus, 1500);
+    } catch (e) {
+      alert("Otomatik pipeline başlatılamadı: " + (e as Error).message);
+    }
+  };
+
   return (
     <div>
       <header className="flex items-center justify-between mb-8">
@@ -54,15 +89,46 @@ export default function DashboardPage() {
           <h1 className="text-3xl font-bold mb-1">Dashboard</h1>
           <p className="text-[var(--color-text-muted)]">Transfer haberleri pipeline'ı — canlı durum</p>
         </div>
-        <button
-          onClick={triggerIngest}
-          disabled={ingesting}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black font-semibold text-sm disabled:opacity-60"
-        >
-          <RefreshCcw className={ingesting ? "w-4 h-4 spin" : "w-4 h-4"} />
-          {ingesting ? "Haberler çekiliyor..." : "Haberleri çek"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={triggerAutoPipeline}
+            disabled={autoPipeline?.running}
+            title="Çek → Skorla → Senaryo üret — hepsi otomatik"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 hover:opacity-90 text-white font-semibold text-sm disabled:opacity-60"
+          >
+            <Zap className={autoPipeline?.running ? "w-4 h-4 spin" : "w-4 h-4"} />
+            {autoPipeline?.running ? `Otomatik (${autoPipeline.stage})...` : "Otomatik Üret 🚀"}
+          </button>
+          <button
+            onClick={triggerIngest}
+            disabled={ingesting}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black font-semibold text-sm disabled:opacity-60"
+          >
+            <RefreshCcw className={ingesting ? "w-4 h-4 spin" : "w-4 h-4"} />
+            {ingesting ? "Çekiliyor..." : "Haberleri çek"}
+          </button>
+        </div>
       </header>
+
+      {/* Auto pipeline progress */}
+      {autoPipeline?.running && (
+        <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-purple-600/15 to-pink-600/15 border border-purple-500/30">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2 font-semibold text-purple-300">
+              <Zap className="w-4 h-4 spin" />
+              Otomatik üretim: <span className="capitalize">{autoPipeline.stage}</span>
+            </div>
+            <span className="text-sm text-[var(--color-text-muted)]">
+              {autoPipeline.ingested} yeni haber • {autoPipeline.scored} skor • {autoPipeline.generated} senaryo
+            </span>
+          </div>
+        </div>
+      )}
+      {autoPipeline && !autoPipeline.running && autoPipeline.stage === "done" && (autoPipeline.generated > 0) && (
+        <div className="mb-6 p-4 rounded-xl bg-[var(--color-success)]/10 border border-[var(--color-success)]/30 text-[var(--color-success)] text-sm font-semibold">
+          ✓ Otomatik üretim tamam: {autoPipeline.ingested} haber çekildi, {autoPipeline.scored} skorlandı, {autoPipeline.generated} senaryo üretildi
+        </div>
+      )}
 
       {error && (
         <div className="mb-6 p-4 rounded-lg bg-[var(--color-danger)]/10 border border-[var(--color-danger)]/30 text-[var(--color-danger)]">
@@ -134,19 +200,57 @@ export default function DashboardPage() {
             />
           </div>
 
+          {/* Recent activity */}
           <div className="mt-8 p-6 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]">
-            <h2 className="text-lg font-bold mb-2">Hızlı Başlangıç</h2>
-            <ol className="text-sm text-[var(--color-text-muted)] space-y-1.5 list-decimal list-inside">
-              <li>Sağ üstten <b className="text-[var(--color-text)]">Haberleri çek</b> butonuna tıkla</li>
-              <li><b className="text-[var(--color-text)]">Haberler</b> sekmesinde transfer haberlerini gözden geçir, "Senaryo üret" butonuna bas</li>
-              <li><b className="text-[var(--color-text)]">Senaryolar</b> sekmesinde üretilen senaryoyu incele, onayla/reddet</li>
-              <li>Onaylanmış senaryoyu <b className="text-[var(--color-text)]">Render et</b>, video hazır olduğunda izle</li>
-            </ol>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-3 flex items-center gap-2">
+              <Activity className="w-4 h-4" /> Son Aktivite
+            </h2>
+            {activity.length === 0 ? (
+              <div className="text-sm text-[var(--color-text-muted)]">Henüz aktivite yok.</div>
+            ) : (
+              <div className="space-y-2">
+                {activity.slice(0, 10).map((a, i) => (
+                  <Link
+                    key={i}
+                    href={a.link}
+                    className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-[var(--color-surface-2)] transition-colors group"
+                  >
+                    <div className="text-xs px-2 py-0.5 rounded font-semibold uppercase shrink-0 w-20 text-center" style={{
+                      background: a.type === "scenario" ? "var(--color-accent)" : "var(--color-surface-2)",
+                      color: a.type === "scenario" ? "#000" : "var(--color-text-muted)",
+                    }}>
+                      {a.type === "scenario" ? "Senaryo" : "Haber"}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm truncate group-hover:text-[var(--color-text)]">
+                        {a.title}
+                      </div>
+                      <div className="text-[10px] text-[var(--color-text-muted)]">
+                        {a.extra} • {formatRelative(a.timestamp)}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </>
       ) : null}
     </div>
   );
+}
+
+function formatRelative(iso: string): string {
+  if (!iso) return "?";
+  const date = new Date(iso);
+  const diff = Date.now() - date.getTime();
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return "az önce";
+  if (minutes < 60) return `${minutes} dk önce`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} sa önce`;
+  const days = Math.floor(hours / 24);
+  return `${days} gün önce`;
 }
 
 function PipelineCard({

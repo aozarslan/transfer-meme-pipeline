@@ -2,6 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
@@ -19,6 +20,7 @@ import {
   List,
   ChevronUp,
   ChevronDown,
+  Copy,
 } from "lucide-react";
 import {
   api,
@@ -27,6 +29,7 @@ import {
   type Character,
   EMOTIONS,
   GESTURES,
+  TEMPLATES,
 } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 
@@ -39,6 +42,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
 };
 
 export default function ScenarioDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const router = useRouter();
   const { id } = use(params);
   const scenarioId = parseInt(id, 10);
 
@@ -179,6 +183,15 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
   const triggerRender = async () => {
     setRendering(true);
     await api.scenarios.render(scenarioId);
+  };
+
+  const remix = async (template: string) => {
+    try {
+      const copy = await api.scenarios.remix(scenarioId, template);
+      router.push(`/scenarios/${copy.id}`);
+    } catch (e) {
+      alert("Remix başarısız: " + (e as Error).message);
+    }
   };
 
   return (
@@ -378,6 +391,28 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               </div>
             )}
           </div>
+
+          {/* Remix — farklı şablonda kopyala */}
+          {!isEditing && (
+            <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-2 flex items-center gap-2">
+                <Copy className="w-3.5 h-3.5" /> Farklı Şablonda Üret
+              </h3>
+              <div className="text-[10px] text-[var(--color-text-muted)] mb-2">
+                Replikleri koru, sadece sahneleme değişsin
+              </div>
+              <select
+                value=""
+                onChange={(e) => e.target.value && remix(e.target.value)}
+                className="w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm focus:border-[var(--color-accent)] focus:outline-none"
+              >
+                <option value="">Şablon seç...</option>
+                {TEMPLATES.filter((t) => t.value !== scenario.template).map((t) => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] overflow-hidden">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] p-4 pb-2">
