@@ -3,20 +3,27 @@
 Bu dokümanda projenin görsel kimliği ve müzik teması tanımlanıyor. Faz 1'de
 video assembly (Remotion + ses karıştırma) bu rehberi referans alır.
 
-## Estetik Yön: Hamid Sahari Tarzı Karikatür
+## Estetik Yön: Orijinal Futbol Karikatür Tarzı
 
-Hamid Sahari — 7M+ Instagram takipçili, futbol odaklı karikatür/animasyon
-illüstratörü. Onun viral olmasının sebepleri:
+İlham aldığımız genel estetik prensipler (birden fazla yaratıcıdan sentez):
 
-1. **Abartılı yüz hatları** — futbolcuların tanınır karikatürleri (kel başlar,
-   geniş çeneler, büyük gözler)
-2. **Canlı, doygun renkler** — kulüp renkleri ham ve parlak şekilde kullanılır
+1. **Abartılı yüz hatları** — futbolcu ve yönetici karikatürleri (kel başlar,
+   geniş çeneler, büyük gözler, ayırt edici aksesuarlar)
+2. **Canlı, doygun renkler** — kulüp renkleri parlak ve net şekilde kullanılır
 3. **Sade arka fonlar** — desen + renk; izleyici karaktere odaklanır
 4. **Hareketli animasyon** — dans, jest, mimik abartılı
 5. **Futbol kültürel ipuçları** — top, tribün, marş, taraftar atmosferi
 
-Bizim ürettiklerimiz **bu tarzın esinlendiği** ama orijinal içerik olacak.
-Kopyalamıyoruz, aynı dilden konuşuyoruz.
+### Orijinallik Kuralı (ÖNEMLİ)
+
+Mevcut bir sosyal medya yaratıcısının (örn. Hamid Sahari) çizim tarzı veya
+senaryo formatı **birebir kopya edilmez**. Sadece genel estetik prensipler
+referans alınır. Telif/etik problemi yaratır + viral olduğumuzda "X'in
+klonu" damgası riskimiz var.
+
+Karakter tasarımlarımız gerçek kişilere benzer (Aziz Yıldırım'ın gözlüğü,
+Fatih Terim'in saçı tanınır) ama **karikatür/parodi** seviyesinde, birebir
+fotorealistik portre değil.
 
 ## Kulüp Renk + Desen Sistemi
 

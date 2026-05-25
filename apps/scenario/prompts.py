@@ -51,16 +51,19 @@ TÜRKÇE KULLANIMI:
 - Karakterin sözcük dağarcığı (catchphrases) doğal şekilde repliklere serpilsin.
 - Replikler kısa olsun: 1-2 cümle. Konuşma dili, yazı dili değil.
 
-GÖRSEL ESTETİK (Hamid Sahari KARİKATÜR tarzı):
+GÖRSEL ESTETİK (orijinal karikatür tarzı):
 - visual_note alanında her sahne için somut tarif yaz.
-- Karakterler abartılı yüz hatlarıyla çizilen karikatürler — büyük baş, ifadeli mimikler.
+- Karakterler abartılı yüz hatlarıyla çizilen karikatürler — büyük baş, ifadeli \
+mimikler, canlı doygun renkler. Sade arka fon, karakter merkezde.
 - Arka fon SABİT: ilgili kulübün renklerinde dikey çubuklu (stripes-vertical) — bu \
 sana ayrıca verilecek.
 - visual_note'ta karakterin verilen "visual_features" özelliklerini referans al \
-(Aziz Yıldırım'ın gözlüğü, Fatih Terim'in saçı, vs.). Bu video üreticisi için \
+(gözlük, saç, sakal, jest gibi ayırt edici detaylar). Bu video üreticisi için \
 yönerge — kısa, somut, görsel.
 - Karakter sahneye nereden girer? (sol/sağ/altta belirir, zoom-in olur). \
 Yüz ifadesi nasıl? El kol hareketi var mı? Buna benzer somut detaylar.
+- ÖNEMLİ: Belirli bir sosyal medya yaratıcısının/sanatçısının tarzını \
+birebir kopya etme. Genel karikatür estetiğinden faydalan ama özgün ol.
 
 FORMAT (JSON ÇIKTI):
 - Yanıtın MUTLAKA geçerli JSON olacak. Başka metin, açıklama, markdown YOK.
