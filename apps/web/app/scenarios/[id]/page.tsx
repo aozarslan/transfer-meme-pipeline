@@ -305,7 +305,14 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               />
             ))
           ) : viewMode === "list" ? (
-            scenario.scenes.map((sc) => <SceneViewCard key={sc.scene_id} scene={sc} />)
+            <>
+              <SceneTimeline scenes={scenario.scenes} accent="#fbbf24" />
+              {scenario.scenes.map((sc, idx) => (
+                <div key={sc.scene_id} id={`scene-${sc.scene_id}`}>
+                  <SceneViewCard scene={sc} scenarioId={scenarioId} sceneIdx={idx} />
+                </div>
+              ))}
+            </>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {scenario.scenes.map((sc) => (
@@ -486,8 +493,16 @@ function StoryboardCard({ scene, characters }: { scene: Scene; characters: Chara
   );
 }
 
-// --- Read-only sahne kartı ---
-function SceneViewCard({ scene }: { scene: Scene }) {
+// --- Read-only sahne kartı (audio preview ile) ---
+function SceneViewCard({ scene, scenarioId, sceneIdx }: { scene: Scene; scenarioId: number; sceneIdx: number }) {
+  const [playing, setPlaying] = useState(false);
+  const playAudio = () => {
+    const audio = new Audio(api.scenarios.sceneAudioUrl(scenarioId, sceneIdx));
+    audio.onended = () => setPlaying(false);
+    audio.onerror = () => { setPlaying(false); alert("Sahne TTS'i yok — render gerekiyor"); };
+    setPlaying(true);
+    audio.play().catch(() => { setPlaying(false); });
+  };
   return (
     <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
       <div className="flex items-center gap-3 mb-2">
@@ -501,6 +516,14 @@ function SceneViewCard({ scene }: { scene: Scene }) {
             {scene.gesture ? ` • ${scene.gesture}` : ""} • {scene.duration_ms}ms
           </div>
         </div>
+        <button
+          onClick={playAudio}
+          disabled={playing}
+          title="Sahnenin TTS sesini dinle"
+          className="p-1.5 rounded-lg text-[var(--color-accent)] hover:bg-[var(--color-accent)]/15 disabled:opacity-50"
+        >
+          {playing ? <X className="w-4 h-4 spin" /> : <Play className="w-4 h-4" />}
+        </button>
       </div>
       <div className="pl-11">
         <p className="text-[15px] italic mb-1">"{scene.dialog}"</p>
@@ -509,6 +532,38 @@ function SceneViewCard({ scene }: { scene: Scene }) {
             <span className="font-semibold">Görsel:</span> {scene.visual_note}
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+// --- Sahne timeline (sahnelerin proportional gösterimi) ---
+function SceneTimeline({ scenes, accent }: { scenes: Scene[]; accent: string }) {
+  const total = scenes.reduce((sum, s) => sum + s.duration_ms, 0);
+  return (
+    <div className="mb-4">
+      <div className="flex items-center gap-1 mb-1">
+        {scenes.map((sc, i) => {
+          const pct = (sc.duration_ms / total) * 100;
+          return (
+            <a
+              key={i}
+              href={`#scene-${sc.scene_id}`}
+              title={`${sc.character} — ${sc.duration_ms}ms`}
+              className="block py-2 rounded text-[10px] font-bold text-center text-black hover:opacity-90 transition-opacity"
+              style={{
+                width: `${pct}%`,
+                background: i % 2 === 0 ? accent : `${accent}aa`,
+              }}
+            >
+              {sc.scene_id}
+            </a>
+          );
+        })}
+      </div>
+      <div className="flex items-center justify-between text-[10px] text-[var(--color-text-muted)]">
+        <span>0s</span>
+        <span>{(total / 1000).toFixed(1)}s toplam</span>
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ from datetime import datetime
 
 from sqlalchemy import select
 
+from apps.ingestion.dedup import is_duplicate
 from apps.ingestion.scrapers.factory import make_scraper
 from shared.db.base import session_scope
 from shared.db.models import News, NewsStatus, Source
@@ -28,6 +29,7 @@ class IngestionSummary:
     total_fetched: int = 0
     total_new: int = 0
     total_skipped: int = 0
+    total_duplicates: int = 0
     errors: list[str] = field(default_factory=list)
 
 
@@ -80,6 +82,15 @@ def run_ingestion(source_names: list[str] | None = None) -> IngestionSummary:
                     summary.total_skipped += 1
                     continue
 
+                # Semantic dedup — başka kaynaktan benzer haber var mı?
+                dup, dup_id, sim = is_duplicate(item.title, s, threshold=0.80, lookback_days=3)
+                if dup:
+                    summary.total_duplicates += 1
+                    log.debug(
+                        f"[dim]Dup skip: '{item.title[:50]}...' ~ news#{dup_id} (sim={sim:.2f})[/]"
+                    )
+                    continue
+
                 news = News(
                     source_id=source.id,
                     external_id=item.external_id,
@@ -99,6 +110,7 @@ def run_ingestion(source_names: list[str] | None = None) -> IngestionSummary:
         f"kaynak={summary.total_sources} "
         f"çekilen={summary.total_fetched} "
         f"yeni={summary.total_new} "
+        f"dup={summary.total_duplicates} "
         f"atlanan={summary.total_skipped} "
         f"hata={len(summary.errors)}"
     )

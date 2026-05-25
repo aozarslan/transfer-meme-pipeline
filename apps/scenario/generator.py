@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from apps.scenario.llm import get_provider
 from apps.scenario.matcher import CastMatch, match_cast
+from apps.scenario.memory import build_memory_block
 from apps.scenario.prompts import build_system_prompt, build_user_prompt
 from shared.config import settings
 from shared.db.models import News, Scenario, ScenarioStatus, ScenarioTemplate
@@ -69,6 +70,11 @@ def generate_scenario(
         cast=cast.characters,
         clubs=cast.clubs,
     )
+    # Karakter memory — geçmiş replikleri tekrar etmesin
+    char_names = [c.name for c in cast.characters]
+    memory = build_memory_block(char_names, session)
+    if memory:
+        user_prompt = user_prompt + memory
 
     provider = get_provider(provider_name)
     response = provider.complete_json(system_prompt, user_prompt)

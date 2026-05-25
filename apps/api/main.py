@@ -449,6 +449,30 @@ def get_thumbnail(scenario_id: int):
     return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=300"})
 
 
+@app.get("/api/scenarios/{scenario_id}/scenes/{scene_idx}/audio")
+def get_scene_audio(scenario_id: int, scene_idx: int):
+    """Bir senaryo sahnesinin TTS mp3'ünü servis et (preview için)."""
+    with session_scope() as s:
+        sc = s.get(Scenario, scenario_id)
+        if not sc:
+            raise HTTPException(404, "Senaryo bulunamadı")
+        scenes = sc.scenes or []
+        if scene_idx < 0 or scene_idx >= len(scenes):
+            raise HTTPException(404, "Sahne bulunamadı")
+        scene = scenes[scene_idx]
+        audio_url = scene.get("audio_url")
+        if not audio_url:
+            raise HTTPException(404, "Bu sahne için TTS henüz üretilmemiş (render gerekiyor)")
+        from pathlib import Path as _P
+        remotion_dir = _P(__file__).resolve().parent.parent / "video" / "remotion"
+        audio_path = remotion_dir / "public" / audio_url
+        if not audio_path.exists():
+            raise HTTPException(404, "Audio dosyası diskte yok")
+        return FileResponse(audio_path, media_type="audio/mpeg", headers={
+            "Cache-Control": "public, max-age=300",
+        })
+
+
 @app.post("/api/scenarios/generate")
 def post_generate(req: GenerateRequest) -> ScenarioOut:
     with session_scope() as s:
