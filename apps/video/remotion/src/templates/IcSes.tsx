@@ -6,7 +6,7 @@
  */
 import { AbsoluteFill, interpolate, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
-import { CharacterAvatar } from "../components/CharacterAvatar";
+import { CharacterDisplay } from "../components/CharacterDisplay";
 import { SceneAudio } from "../components/SceneAudio";
 import { SharedLayout } from "../components/SharedLayout";
 
@@ -51,15 +51,7 @@ const IcSesScene: React.FC<{ scene: Scene; accent: string; duration: number }> =
         transform: `scale(${zoom})`,
         filter: "drop-shadow(0 30px 60px rgba(0,0,0,0.6))",
       }}>
-        <CharacterAvatar
-          name={scene.character}
-          emotion={scene.emotion}
-          gesture={scene.gesture}
-          talking
-          wordBoundaries={scene.word_boundaries}
-          audioAmplitudes={scene.audio_amplitudes}
-          slideIn="none"
-        />
+        <CharacterDisplay scene={scene} active slideIn="none" />
       </div>
 
       {/* Düşünce balonu — hafif italic, ince */}

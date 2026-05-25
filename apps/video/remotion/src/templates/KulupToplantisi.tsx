@@ -7,6 +7,7 @@
 import { AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
 import { CharacterAvatar } from "../components/CharacterAvatar";
+import { CharacterDisplay } from "../components/CharacterDisplay";
 import { SceneAudio } from "../components/SceneAudio";
 import { SharedLayout } from "../components/SharedLayout";
 

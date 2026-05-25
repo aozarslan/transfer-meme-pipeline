@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users, Music, Palette } from "lucide-react";
+import Link from "next/link";
+import { Users, Music, Palette, ImageIcon } from "lucide-react";
 import { api, type Club, type Character } from "@/lib/api";
 
 export default function ClubsPage() {
@@ -83,19 +84,32 @@ export default function ClubsPage() {
                   </h3>
                   <div className="space-y-2">
                     {clubChars.map((c) => (
-                      <div key={c.id} className="p-2.5 rounded-lg bg-[var(--color-surface-2)]">
-                        <div className="font-semibold text-sm">{c.name}</div>
-                        <div className="text-xs text-[var(--color-text-muted)] mb-1">{c.role}</div>
-                        {c.catchphrases && c.catchphrases.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {c.catchphrases.slice(0, 2).map((p, i) => (
-                              <span key={i} className="text-[11px] italic text-[var(--color-text-muted)]">
-                                "{p}"
-                              </span>
-                            ))}
+                      <Link
+                        key={c.id}
+                        href={`/characters/${c.id}`}
+                        className="flex items-center gap-3 p-2.5 rounded-lg bg-[var(--color-surface-2)] hover:bg-[var(--color-border)] transition-colors"
+                      >
+                        {/* Avatar veya ikon */}
+                        {c.has_image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={c.image_url || ""}
+                            alt={c.name}
+                            className="w-12 h-12 rounded-lg object-cover border border-[var(--color-accent)]"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-lg bg-[var(--color-bg)] border border-dashed border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)]">
+                            <ImageIcon className="w-5 h-5" />
                           </div>
                         )}
-                      </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-semibold text-sm">{c.name}</div>
+                          <div className="text-xs text-[var(--color-text-muted)] truncate">{c.role}</div>
+                        </div>
+                        {c.has_image && (
+                          <span className="text-[10px] text-[var(--color-success)] font-semibold uppercase">foto</span>
+                        )}
+                      </Link>
                     ))}
                   </div>
                 </div>

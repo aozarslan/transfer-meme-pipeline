@@ -1,0 +1,319 @@
+"use client";
+
+import { useEffect, useRef, useState, use } from "react";
+import Link from "next/link";
+import { ArrowLeft, Upload, Trash2, Save, MousePointer2, Image as ImageIcon } from "lucide-react";
+import { api, type Character, type MouthBox } from "@/lib/api";
+
+const DEFAULT_MOUTH: MouthBox = { x: 0.42, y: 0.55, w: 0.16, h: 0.10 };
+
+export default function CharacterEditPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const charId = parseInt(id, 10);
+
+  const [character, setCharacter] = useState<Character | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [mouth, setMouth] = useState<MouthBox>(DEFAULT_MOUTH);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [imgBust, setImgBust] = useState(0);
+  const [previewLipsync, setPreviewLipsync] = useState(false);
+
+  const load = async () => {
+    try {
+      const c = await api.characters.get(charId);
+      setCharacter(c);
+      if (c.mouth_box) setMouth(c.mouth_box);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [charId]);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setUploading(true);
+    try {
+      const c = await api.characters.uploadImage(charId, f);
+      setCharacter(c);
+      if (c.mouth_box) setMouth(c.mouth_box);
+      setImgBust(Date.now());
+    } catch (err) {
+      alert("Yüklenemedi: " + (err as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeImage = async () => {
+    if (!confirm("Resmi sil?")) return;
+    try {
+      const c = await api.characters.deleteImage(charId);
+      setCharacter(c);
+    } catch (err) {
+      alert("Silinemedi: " + (err as Error).message);
+    }
+  };
+
+  const saveMouth = async () => {
+    setSaving(true);
+    try {
+      const c = await api.characters.update(charId, { mouth_box: mouth });
+      setCharacter(c);
+    } catch (err) {
+      alert("Kaydedilemedi: " + (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="text-[var(--color-text-muted)]">Yükleniyor...</div>;
+  }
+  if (!character) {
+    return <div className="text-[var(--color-danger)]">Karakter bulunamadı.</div>;
+  }
+
+  return (
+    <div>
+      <Link
+        href="/clubs"
+        className="inline-flex items-center gap-2 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] mb-4"
+      >
+        <ArrowLeft className="w-4 h-4" /> Kulüpler
+      </Link>
+
+      <header className="mb-6">
+        <h1 className="text-3xl font-bold mb-1">{character.name}</h1>
+        <p className="text-sm text-[var(--color-text-muted)]">
+          {character.club || "Bağımsız"} • {character.role || "rol belirtilmemiş"}
+        </p>
+      </header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        {/* Sol: image preview + mouth box overlay */}
+        <div className="lg:col-span-3">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-3 flex items-center gap-2">
+            <ImageIcon className="w-4 h-4" /> Karakter Resmi
+          </h2>
+          <ImageBox
+            imageUrl={character.has_image ? `${api.characters.imageUrl(charId)}?v=${imgBust}` : null}
+            mouth={mouth}
+            onMouthChange={setMouth}
+            previewLipsync={previewLipsync}
+          />
+          <div className="mt-2 text-xs text-[var(--color-text-muted)] flex items-center gap-1.5">
+            <MousePointer2 className="w-3 h-3" />
+            Ağız kutusunu görsel üzerinde sürükle, ya da slider'larla ayarla.
+          </div>
+        </div>
+
+        {/* Sağ: upload + mouth_box slider + save */}
+        <div className="lg:col-span-2 space-y-4">
+          {/* Upload */}
+          <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-3">
+              {character.has_image ? "Resmi değiştir" : "Resim yükle"}
+            </h3>
+            <label className="block w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black font-semibold text-sm cursor-pointer">
+              <Upload className={uploading ? "w-4 h-4 spin" : "w-4 h-4"} />
+              {uploading ? "Yükleniyor..." : "Resim seç (PNG/JPG/WEBP)"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleFileSelect}
+                disabled={uploading}
+                className="sr-only"
+              />
+            </label>
+            {character.has_image && (
+              <button
+                onClick={removeImage}
+                className="mt-2 w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[var(--color-danger)]/15 hover:bg-[var(--color-danger)]/25 border border-[var(--color-danger)]/30 text-[var(--color-danger)] text-sm"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Resmi sil
+              </button>
+            )}
+          </div>
+
+          {/* Mouth box editor */}
+          {character.has_image && (
+            <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-3">
+                Ağız Bölgesi (0-1 normalize)
+              </h3>
+              <div className="space-y-3">
+                {(["x", "y", "w", "h"] as const).map((k) => (
+                  <div key={k}>
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="font-semibold uppercase text-[var(--color-text-muted)]">{k}</span>
+                      <span className="font-mono text-[var(--color-accent)]">{mouth[k].toFixed(3)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={k === "w" || k === "h" ? 0.01 : 0}
+                      max={1}
+                      step={0.005}
+                      value={mouth[k]}
+                      onChange={(e) => setMouth({ ...mouth, [k]: parseFloat(e.target.value) })}
+                      className="w-full accent-[var(--color-accent)]"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <label className="flex items-center gap-2 mt-4 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={previewLipsync}
+                  onChange={(e) => setPreviewLipsync(e.target.checked)}
+                  className="accent-[var(--color-accent)]"
+                />
+                Lip-sync önizleme (test)
+              </label>
+
+              <button
+                onClick={saveMouth}
+                disabled={saving}
+                className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-success)] hover:opacity-90 text-white font-semibold text-sm disabled:opacity-50"
+              >
+                <Save className={saving ? "w-4 h-4 spin" : "w-4 h-4"} />
+                {saving ? "Kaydediliyor..." : "Ağız bölgesini kaydet"}
+              </button>
+            </div>
+          )}
+
+          {/* Personality (read-only) */}
+          {character.personality && (
+            <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-2">
+                Kişilik
+              </h3>
+              <p className="text-sm leading-relaxed">{character.personality}</p>
+              {character.catchphrases && character.catchphrases.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {character.catchphrases.map((c, i) => (
+                    <span key={i} className="text-xs px-2 py-0.5 rounded bg-[var(--color-surface-2)] italic text-[var(--color-text-muted)]">
+                      "{c}"
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- Image + Mouth Box Overlay ---
+function ImageBox({
+  imageUrl, mouth, onMouthChange, previewLipsync,
+}: {
+  imageUrl: string | null;
+  mouth: MouthBox;
+  onMouthChange: (m: MouthBox) => void;
+  previewLipsync: boolean;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState<null | { startX: number; startY: number }>(null);
+  const [lipFrame, setLipFrame] = useState(0);
+
+  // Sin-wave mouth animation for preview
+  useEffect(() => {
+    if (!previewLipsync) return;
+    const interval = setInterval(() => setLipFrame((f) => f + 1), 50);
+    return () => clearInterval(interval);
+  }, [previewLipsync]);
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    setDragging({ startX: x, startY: y });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    onMouthChange({
+      x: Math.min(dragging.startX, x),
+      y: Math.min(dragging.startY, y),
+      w: Math.max(0.02, Math.abs(x - dragging.startX)),
+      h: Math.max(0.02, Math.abs(y - dragging.startY)),
+    });
+  };
+
+  const handleMouseUp = () => setDragging(null);
+
+  // Preview mouth animation
+  const mouthOpenness = previewLipsync
+    ? 0.2 + 0.7 * Math.abs(Math.sin(lipFrame * 0.3))
+    : 1.0;
+
+  if (!imageUrl) {
+    return (
+      <div className="aspect-square rounded-xl bg-[var(--color-surface)] border-2 border-dashed border-[var(--color-border)] flex flex-col items-center justify-center text-[var(--color-text-muted)] text-sm">
+        <ImageIcon className="w-12 h-12 mb-3 opacity-30" />
+        <div className="font-medium">Resim yok</div>
+        <div className="text-xs mt-1">Sağdan yükle</div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+      className="relative rounded-xl overflow-hidden bg-black select-none cursor-crosshair"
+      style={{ aspectRatio: "1 / 1" }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={imageUrl}
+        alt="Karakter"
+        className="absolute inset-0 w-full h-full object-contain pointer-events-none"
+        draggable={false}
+      />
+      {/* Mouth box overlay */}
+      <div
+        className="absolute border-2 border-[var(--color-accent)] pointer-events-none"
+        style={{
+          left: `${mouth.x * 100}%`,
+          top: `${mouth.y * 100}%`,
+          width: `${mouth.w * 100}%`,
+          height: `${mouth.h * 100}%`,
+          boxShadow: "0 0 0 9999px rgba(0,0,0,0.35)",
+          background: previewLipsync
+            ? `rgba(40, 12, 12, ${0.5 + mouthOpenness * 0.4})`
+            : "transparent",
+        }}
+      >
+        {/* Animated mouth shape preview */}
+        {previewLipsync && (
+          <div
+            className="absolute left-1/2 top-1/2 bg-[#3a1010] rounded-full"
+            style={{
+              transform: `translate(-50%, -50%) scaleY(${mouthOpenness})`,
+              width: "70%",
+              height: "70%",
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

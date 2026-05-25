@@ -5,7 +5,7 @@
  */
 import { AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
-import { CharacterAvatar } from "../components/CharacterAvatar";
+import { CharacterDisplay } from "../components/CharacterDisplay";
 import { SceneAudio } from "../components/SceneAudio";
 import { SharedLayout } from "../components/SharedLayout";
 
@@ -54,13 +54,9 @@ const TaraftarScene: React.FC<{ scene: Scene; accent: string }> = ({ scene, acce
           display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden",
         }}>
           <div style={{ width: 580, height: 580 }}>
-            <CharacterAvatar
-              name={scene.character}
-              emotion={scene.emotion}
-              gesture={scene.gesture}
-              talking
-              wordBoundaries={scene.word_boundaries}
-              audioAmplitudes={scene.audio_amplitudes}
+            <CharacterDisplay
+              scene={scene}
+              active
               slideIn={scene.scene_id % 2 === 1 ? "left" : "right"}
             />
           </div>

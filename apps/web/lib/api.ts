@@ -105,6 +105,13 @@ export type Club = {
   character_count: number;
 };
 
+export type MouthBox = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
 export type Character = {
   id: number;
   name: string;
@@ -112,6 +119,10 @@ export type Character = {
   role?: string;
   personality?: string;
   catchphrases?: string[];
+  visual_features?: string;
+  has_image?: boolean;
+  image_url?: string;
+  mouth_box?: MouthBox;
 };
 
 export const api = {
@@ -185,5 +196,25 @@ export const api = {
       const q = club ? `?club=${encodeURIComponent(club)}` : "";
       return request<Character[]>(`/characters${q}`);
     },
+    get: (id: number) => request<Character>(`/characters/${id}`),
+    update: (id: number, patch: { mouth_box?: MouthBox; visual_features?: string; personality?: string; catchphrases?: string[] }) =>
+      request<Character>(`/characters/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    uploadImage: async (id: number, file: File): Promise<Character> => {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/characters/${id}/image`, {
+        method: "POST",
+        body: fd,
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`Upload ${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    deleteImage: (id: number) =>
+      request<Character>(`/characters/${id}/image`, { method: "DELETE" }),
+    imageUrl: (id: number) => `/api/characters/${id}/image`,
   },
 };

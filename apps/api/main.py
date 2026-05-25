@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -216,6 +216,24 @@ class CharacterOut(BaseModel):
     name: str
     club: str | None = None
     role: str | None = None
+    personality: str | None = None
+    catchphrases: list[str] | None = None
+    visual_features: str | None = None
+    has_image: bool = False
+    image_url: str | None = None
+    mouth_box: dict | None = None
+
+
+class MouthBox(BaseModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    w: float = Field(ge=0.01, le=1)
+    h: float = Field(ge=0.01, le=1)
+
+
+class CharacterUpdateRequest(BaseModel):
+    mouth_box: MouthBox | None = None
+    visual_features: str | None = None
     personality: str | None = None
     catchphrases: list[str] | None = None
 
@@ -601,6 +619,21 @@ def list_clubs() -> list[ClubOut]:
         ]
 
 
+def _character_to_out(c: Character) -> CharacterOut:
+    return CharacterOut(
+        id=c.id,
+        name=c.name,
+        club=c.club.name if c.club else None,
+        role=c.role,
+        personality=c.personality,
+        catchphrases=c.catchphrases,
+        visual_features=c.visual_features,
+        has_image=bool(c.image_url) and (DATA_DIR / c.image_url).exists() if c.image_url else False,
+        image_url=f"/api/characters/{c.id}/image" if c.image_url else None,
+        mouth_box=c.mouth_box,
+    )
+
+
 @app.get("/api/characters")
 def list_characters(club: str | None = None) -> list[CharacterOut]:
     with session_scope() as s:
@@ -608,17 +641,102 @@ def list_characters(club: str | None = None) -> list[CharacterOut]:
         if club:
             query = query.join(Club).where(Club.name == club)
         rows = s.scalars(query.order_by(Character.name)).all()
-        return [
-            CharacterOut(
-                id=c.id,
-                name=c.name,
-                club=c.club.name if c.club else None,
-                role=c.role,
-                personality=c.personality,
-                catchphrases=c.catchphrases,
-            )
-            for c in rows
-        ]
+        return [_character_to_out(c) for c in rows]
+
+
+@app.get("/api/characters/{character_id}")
+def get_character(character_id: int) -> CharacterOut:
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter bulunamadı")
+        return _character_to_out(c)
+
+
+@app.patch("/api/characters/{character_id}")
+def patch_character(character_id: int, req: CharacterUpdateRequest) -> CharacterOut:
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter bulunamadı")
+        if req.mouth_box is not None:
+            c.mouth_box = req.mouth_box.model_dump()
+            from sqlalchemy.orm.attributes import flag_modified
+            flag_modified(c, "mouth_box")
+        if req.visual_features is not None:
+            c.visual_features = req.visual_features
+        if req.personality is not None:
+            c.personality = req.personality
+        if req.catchphrases is not None:
+            c.catchphrases = req.catchphrases
+        s.flush()
+        return _character_to_out(c)
+
+
+@app.post("/api/characters/{character_id}/image")
+async def upload_character_image(character_id: int, file: UploadFile = File(...)) -> CharacterOut:
+    """Karakter resmi yükle. PNG/JPG kabul eder."""
+    if file.content_type not in {"image/png", "image/jpeg", "image/webp"}:
+        raise HTTPException(400, f"Yalnızca PNG/JPG/WEBP. Aldık: {file.content_type}")
+
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter bulunamadı")
+
+        # Uzantı tespiti
+        ext_map = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+        ext = ext_map[file.content_type]
+        char_dir = DATA_DIR / "character_images"
+        char_dir.mkdir(parents=True, exist_ok=True)
+        out_path = char_dir / f"{c.id}.{ext}"
+
+        # Eski resmi temizle (farklı uzantı kalmasın)
+        for old in char_dir.glob(f"{c.id}.*"):
+            if old != out_path:
+                old.unlink()
+
+        content = await file.read()
+        if len(content) > 10 * 1024 * 1024:
+            raise HTTPException(400, "Maksimum 10 MB")
+        out_path.write_bytes(content)
+
+        c.image_url = f"character_images/{out_path.name}"
+        # Default mouth box (eğer set edilmediyse) — orta-alt bölge
+        if not c.mouth_box:
+            c.mouth_box = {"x": 0.42, "y": 0.55, "w": 0.16, "h": 0.10}
+        s.flush()
+
+        log.info(f"[green]Resim yüklendi[/] {c.name}: {out_path}")
+        return _character_to_out(c)
+
+
+@app.delete("/api/characters/{character_id}/image")
+def delete_character_image(character_id: int) -> CharacterOut:
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter bulunamadı")
+        if c.image_url:
+            p = DATA_DIR / c.image_url
+            if p.exists():
+                p.unlink()
+            c.image_url = None
+            s.flush()
+        return _character_to_out(c)
+
+
+@app.get("/api/characters/{character_id}/image")
+def get_character_image(character_id: int):
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c or not c.image_url:
+            raise HTTPException(404, "Resim yok")
+        p = DATA_DIR / c.image_url
+        if not p.exists():
+            raise HTTPException(404, "Dosya bulunamadı")
+        media = "image/png" if p.suffix == ".png" else "image/jpeg" if p.suffix == ".jpg" else "image/webp"
+        return FileResponse(p, media_type=media)
 
 
 @app.get("/")

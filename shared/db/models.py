@@ -145,6 +145,11 @@ class Character(Base):
     voice_id: Mapped[str | None] = mapped_column(String(120), nullable=True)  # ElevenLabs voice id (sonra)
     visual_features: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Caricature için ayırt edici fiziksel özellikler — AI image gen prompt'una gider
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Yüklenmiş gerçek karakter resmi (göreceli path: "character_images/<id>.png")
+    mouth_box: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Ağız bölgesi: {x, y, w, h} 0-1 normalize. CharacterPhoto bu kutuya
+    # animasyonlu ağız overlay'i basıyor.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
     club: Mapped[Club | None] = relationship(back_populates="characters")

@@ -16,9 +16,12 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from sqlalchemy import select
+
 from apps.scenario.matcher import match_clubs
 from apps.tts import estimate_word_boundaries, synthesize
-from shared.db.models import Scenario, ScenarioTemplate
+from shared.config import DATA_DIR
+from shared.db.models import Character, Scenario, ScenarioTemplate
 from shared.utils.logging import get_logger
 
 log = get_logger(__name__)
@@ -107,6 +110,44 @@ def _extract_audio_amplitudes(mp3_path: Path, fps: int = 30) -> list[float]:
     return amplitudes
 
 
+def _sync_character_images(remotion_dir: Path) -> None:
+    """data/character_images → remotion/public/character_images kopyala.
+    Remotion staticFile() sadece public/ altına bakar."""
+    src_dir = DATA_DIR / "character_images"
+    if not src_dir.exists():
+        return
+    dst_dir = remotion_dir / "public" / "character_images"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for img in src_dir.iterdir():
+        if not img.is_file():
+            continue
+        target = dst_dir / img.name
+        if not target.exists() or target.stat().st_mtime < img.stat().st_mtime:
+            shutil.copy(img, target)
+
+
+def _load_character_visuals(session: Session) -> dict[str, dict]:
+    """Karakter adı → {image_url, mouth_box} sözlüğü.
+
+    Image URL Remotion public/ altına göreceli (staticFile için).
+    """
+    characters = session.scalars(select(Character)).all()
+    result: dict[str, dict] = {}
+    for c in characters:
+        if c.image_url:
+            # data/character_images/X.png → character_images/X.png (remotion public/)
+            relative = c.image_url
+            if relative.startswith("character_images/"):
+                rel_path = relative
+            else:
+                rel_path = f"character_images/{Path(relative).name}"
+            result[c.name] = {
+                "image_url": rel_path,
+                "mouth_box": c.mouth_box,
+            }
+    return result
+
+
 def _generate_scene_audio(scenes: list[dict], remotion_dir: Path) -> list[dict]:
     """Her sahne için TTS üret, audio_url + gerçek süreyi ekle.
 
@@ -157,7 +198,20 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
     clubs = match_clubs(text, session)
     primary_club = clubs[0] if clubs else None
 
+    # Karakter resim+ağız haritasını hazırla, image'leri public'e sync et
+    _sync_character_images(remotion_dir)
+    character_visuals = _load_character_visuals(session)
+
     scenes = _generate_scene_audio(scenario.scenes or [], remotion_dir)
+
+    # Her sahneye karakter resmi + mouth_box ekle (varsa)
+    for scene in scenes:
+        char_name = scene.get("character")
+        if char_name and char_name in character_visuals:
+            cv = character_visuals[char_name]
+            scene["character_image_url"] = cv["image_url"]
+            if cv.get("mouth_box"):
+                scene["character_mouth_box"] = cv["mouth_box"]
     total_ms = sum(s.get("duration_ms", 0) for s in scenes)
 
     # Kulüp müziği var mı? (kullanıcının public/music/<slug>.mp3 koyması bekleniyor)

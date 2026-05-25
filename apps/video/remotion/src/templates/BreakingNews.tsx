@@ -6,7 +6,7 @@
  */
 import { AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
-import { CharacterAvatar } from "../components/CharacterAvatar";
+import { CharacterDisplay } from "../components/CharacterDisplay";
 import { SceneAudio } from "../components/SceneAudio";
 import { SharedLayout } from "../components/SharedLayout";
 
@@ -65,15 +65,7 @@ const BreakingNewsScene: React.FC<{ scene: Scene; accent: string }> = ({ scene, 
         marginTop: 120, marginBottom: 60,
       }}>
         <div style={{ width: 600, height: 600 }}>
-          <CharacterAvatar
-            name={scene.character}
-            emotion={scene.emotion}
-            gesture={scene.gesture}
-            talking
-            wordBoundaries={scene.word_boundaries}
-            audioAmplitudes={scene.audio_amplitudes}
-            slideIn="none"
-          />
+          <CharacterDisplay scene={scene} active slideIn="none" />
         </div>
       </div>
 

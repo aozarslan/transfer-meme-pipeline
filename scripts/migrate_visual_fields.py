@@ -22,6 +22,8 @@ def main() -> None:
         ("clubs", "music_theme", "VARCHAR(120)"),
         ("clubs", "visual_style_notes", "TEXT"),
         ("characters", "visual_features", "TEXT"),
+        ("characters", "image_url", "VARCHAR(500)"),
+        ("characters", "mouth_box", "TEXT"),  # JSON as TEXT in SQLite
     ]
 
     with engine.begin() as conn:

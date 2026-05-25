@@ -26,6 +26,10 @@ export type Scene = {
   word_boundaries?: WordBoundary[];
   /** Frame başına audio RMS amplitude (0-1) — gerçek lip-sync kaynağı */
   audio_amplitudes?: number[];
+  /** Karakter gerçek resmi varsa (publicDir altında relatif path) */
+  character_image_url?: string;
+  /** Resim varsa ağız bölgesi (0-1 normalize) */
+  character_mouth_box?: { x: number; y: number; w: number; h: number };
 };
 
 export type ScenarioProps = {
