@@ -33,6 +33,7 @@ import {
 } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 import { useToast } from "@/components/Toast";
+import { useShortcuts } from "@/lib/shortcuts";
 
 const TEMPLATE_LABELS: Record<string, string> = {
   breaking_news: "Breaking News",
@@ -98,14 +99,8 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
     return () => clearInterval(t);
   }, [rendering, scenarioId]);
 
-  if (loading) {
-    return <div className="text-[var(--color-text-muted)]">Yükleniyor...</div>;
-  }
-  if (!scenario) {
-    return <div className="text-[var(--color-danger)]">Senaryo bulunamadı.</div>;
-  }
-
   const startEdit = () => {
+    if (!scenario) return;
     setEditTitle(scenario.title);
     setEditScenes(JSON.parse(JSON.stringify(scenario.scenes)) as Scene[]);
     setIsEditing(true);
@@ -212,6 +207,22 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
       toast.show({ kind: "error", title: "Remix başarısız", detail: (e as Error).message });
     }
   };
+
+  // Klavye kısayolları — daima kurulu (input içinde devre dışı kalır)
+  useShortcuts([
+    { key: "e", description: "Düzenle", handler: () => { if (scenario && !isEditing) startEdit(); } },
+    { key: "Escape", description: "İptal", handler: () => { if (isEditing) cancelEdit(); } },
+    { key: "a", description: "Onayla", handler: () => { if (scenario && !isEditing) setStatus("approved"); } },
+    { key: "r", description: "Reddet", handler: () => { if (scenario && !isEditing) setStatus("rejected"); } },
+    { key: "R", shift: true, description: "Render", handler: () => { if (scenario && !isEditing) triggerRender(); } },
+  ]);
+
+  if (loading) {
+    return <div className="text-[var(--color-text-muted)]">Yükleniyor...</div>;
+  }
+  if (!scenario) {
+    return <div className="text-[var(--color-danger)]">Senaryo bulunamadı.</div>;
+  }
 
   return (
     <div>

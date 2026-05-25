@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, Sparkles, ExternalLink, RefreshCcw, Flame, Zap, Copy, Tag, X } from "lucide-react";
 import { api, type NewsItem, type TagStat } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 import { useToast } from "@/components/Toast";
+import { useShortcuts } from "@/lib/shortcuts";
 
 const TAG_TONES: Record<string, string> = {
   transfer: "bg-yellow-500/15 text-yellow-300 border-yellow-500/30",
@@ -141,6 +142,52 @@ export default function NewsPage() {
 
   const hasActiveFilters = search || statusFilter || tagFilter || onlyTransfers;
 
+  // Klavye nav state
+  const [cursor, setCursor] = useState<number>(-1);
+  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useShortcuts([
+    {
+      key: "j",
+      description: "Aşağı",
+      handler: () => setCursor((c) => Math.min(items.length - 1, Math.max(c + 1, 0))),
+    },
+    {
+      key: "k",
+      description: "Yukarı",
+      handler: () => setCursor((c) => Math.max(0, c - 1)),
+    },
+    {
+      key: "ArrowDown",
+      description: "Aşağı",
+      handler: () => setCursor((c) => Math.min(items.length - 1, Math.max(c + 1, 0))),
+    },
+    {
+      key: "ArrowUp",
+      description: "Yukarı",
+      handler: () => setCursor((c) => Math.max(0, c - 1)),
+    },
+    {
+      key: "Enter",
+      description: "Senaryo üret",
+      handler: () => {
+        if (cursor >= 0 && cursor < items.length) generate(items[cursor].id);
+      },
+    },
+    {
+      key: "G",
+      shift: true,
+      description: "Sona",
+      handler: () => setCursor(items.length - 1),
+    },
+  ]);
+
+  useEffect(() => {
+    if (cursor >= 0 && rowRefs.current[cursor]) {
+      rowRefs.current[cursor]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [cursor]);
+
   return (
     <div>
       <header className="flex items-center justify-between mb-6">
@@ -268,18 +315,23 @@ export default function NewsPage() {
         </div>
       ) : (
         <div className="space-y-2">
-          {items.map((n) => (
-            <NewsRow
+          {items.map((n, idx) => (
+            <div
               key={n.id}
-              n={n}
-              onGenerate={() => generate(n.id)}
-              onMultiShot={() => multiShot(n.id)}
-              onScore={() => scoreOne(n.id)}
-              onTagClick={(tag) => setTagFilter(tag)}
-              generating={generating === n.id}
-              multiShotting={multiShotting === n.id}
-              scoring={scoring === n.id}
-            />
+              ref={(el) => { rowRefs.current[idx] = el; }}
+              className={cursor === idx ? "ring-2 ring-[var(--color-accent)] rounded-xl" : ""}
+            >
+              <NewsRow
+                n={n}
+                onGenerate={() => generate(n.id)}
+                onMultiShot={() => multiShot(n.id)}
+                onScore={() => scoreOne(n.id)}
+                onTagClick={(tag) => setTagFilter(tag)}
+                generating={generating === n.id}
+                multiShotting={multiShotting === n.id}
+                scoring={scoring === n.id}
+              />
+            </div>
           ))}
         </div>
       )}

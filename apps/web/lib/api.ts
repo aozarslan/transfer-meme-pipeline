@@ -44,6 +44,23 @@ export type NewsItem = {
 
 export type TagStat = { key: string; label: string; count: number };
 
+export type TrendsResponse = {
+  window_hours: number;
+  total_news: number;
+  characters: Array<{
+    id: number; name: string; club: string | null;
+    count: number; avg_score: number | null; heat: number;
+  }>;
+  clubs: Array<{
+    id: number; name: string; aliases: string[];
+    count: number; avg_score: number | null; heat: number;
+  }>;
+  tags: Array<{
+    key: string; label: string;
+    count: number; avg_score: number | null; heat: number;
+  }>;
+};
+
 export type RenderQueueStatus = {
   running: boolean;
   total: number;
@@ -154,6 +171,11 @@ export const api = {
       request<{ status: string; limit: number }>(`/news/score-all?limit=${limit}`, { method: "POST" }),
     tagStats: () =>
       request<{ tags: TagStat[]; untagged: number }>(`/news/tags/stats`),
+    bulk: (ids: number[], action: "ignore" | "score" | "delete") =>
+      request<{ affected: number; skipped: number; queued: number }>(`/news/bulk`, {
+        method: "POST",
+        body: JSON.stringify({ ids, action }),
+      }),
   },
 
   renderQueue: {
@@ -187,6 +209,9 @@ export const api = {
     link: string;
     icon: string;
   }>>(`/activity`),
+
+  trends: (windowHours = 48) =>
+    request<TrendsResponse>(`/trends?window_hours=${windowHours}`),
 
   settings: {
     get: () => request<{
@@ -250,6 +275,11 @@ export const api = {
       request<ScenarioItem>(`/scenarios/${id}/remix`, {
         method: "POST",
         body: JSON.stringify({ template }),
+      }),
+    bulk: (ids: number[], action: "approve" | "reject" | "draft" | "delete") =>
+      request<{ affected: number; skipped: number }>(`/scenarios/bulk`, {
+        method: "POST",
+        body: JSON.stringify({ ids, action }),
       }),
     videoUrl: (id: number) => `${API_BASE}/scenarios/${id}/video`,
     thumbnailUrl: (id: number) => `${API_BASE}/scenarios/${id}/thumbnail`,

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -401,6 +402,104 @@ def news_tag_stats() -> dict:
         ],
         "untagged": untagged,
     }
+
+
+# ============ Trends ============
+
+@app.get("/api/trends")
+def trends(window_hours: int = Query(48, ge=1, le=720)) -> dict:
+    """Son N saatte en aktif kulüpler / karakterler / etiketler.
+
+    Karakter ismi geçen haberleri sayar (basit substring eşle).
+    Karakter sayısı küçük olduğu için (~15) substring her haberi ucuza tarar.
+    """
+    from datetime import timedelta
+    from shared.db.models import Character, Club
+
+    cutoff = datetime.utcnow() - timedelta(hours=window_hours)
+
+    with session_scope() as s:
+        news_rows = s.scalars(
+            select(News).where(News.fetched_at >= cutoff).order_by(desc(News.fetched_at))
+        ).all()
+        total_news = len(news_rows)
+
+        characters = s.scalars(select(Character)).all()
+        clubs = s.scalars(select(Club)).all()
+
+        char_counts: dict[str, dict] = {}
+        for c in characters:
+            char_counts[c.name] = {
+                "name": c.name,
+                "club": c.club.name if c.club else None,
+                "id": c.id,
+                "count": 0,
+                "scores": [],
+            }
+
+        club_counts: dict[str, dict] = {}
+        for cl in clubs:
+            aliases = [cl.name] + (cl.aliases or [])
+            club_counts[cl.name] = {
+                "name": cl.name,
+                "id": cl.id,
+                "aliases": aliases,
+                "count": 0,
+                "scores": [],
+            }
+
+        tag_counts: dict[str, dict] = {}
+        from apps.ingestion.tagger import TAG_LABELS as TAG_LBL
+        for k, lbl in TAG_LBL.items():
+            tag_counts[k] = {"key": k, "label": lbl, "count": 0, "scores": []}
+
+        # Tek geçişte say
+        for n in news_rows:
+            title_low = (n.title or "").lower()
+            content_low = (n.content or "")[:500].lower()
+            search_text = title_low + " " + content_low
+
+            for cname, slot in char_counts.items():
+                if cname.lower() in search_text:
+                    slot["count"] += 1
+                    if n.viral_score is not None:
+                        slot["scores"].append(n.viral_score)
+
+            for cname, slot in club_counts.items():
+                for alias in slot["aliases"]:
+                    if alias.lower() in search_text:
+                        slot["count"] += 1
+                        if n.viral_score is not None:
+                            slot["scores"].append(n.viral_score)
+                        break
+
+            for tag in (n.tags or []):
+                if tag in tag_counts:
+                    tag_counts[tag]["count"] += 1
+                    if n.viral_score is not None:
+                        tag_counts[tag]["scores"].append(n.viral_score)
+
+        def _finalize(entries: list[dict], top: int) -> list[dict]:
+            out = []
+            for e in entries:
+                if e["count"] == 0:
+                    continue
+                avg = sum(e["scores"]) / len(e["scores"]) if e["scores"] else None
+                heat = e["count"] * (1.0 + (avg or 0) / 10)
+                row = {k: v for k, v in e.items() if k != "scores"}
+                row["avg_score"] = round(avg, 1) if avg is not None else None
+                row["heat"] = round(heat, 2)
+                out.append(row)
+            out.sort(key=lambda x: x["heat"], reverse=True)
+            return out[:top]
+
+        return {
+            "window_hours": window_hours,
+            "total_news": total_news,
+            "characters": _finalize(list(char_counts.values()), 10),
+            "clubs": _finalize(list(club_counts.values()), 6),
+            "tags": _finalize(list(tag_counts.values()), 10),
+        }
 
 
 # ============ Scenarios ============
@@ -819,6 +918,81 @@ def trigger_render_queue(background: BackgroundTasks) -> dict:
 @app.get("/api/render-queue/status")
 def render_queue_status() -> dict:
     return RENDER_QUEUE_STATE
+
+
+class BulkScenarioAction(BaseModel):
+    ids: list[int]
+    action: Literal["approve", "reject", "draft", "delete"]
+
+
+@app.post("/api/scenarios/bulk")
+def bulk_scenarios(body: BulkScenarioAction) -> dict:
+    """Toplu senaryo işlemi: onayla, reddet, taslağa al, sil."""
+    if not body.ids:
+        return {"affected": 0, "skipped": 0}
+
+    status_map = {
+        "approve": ScenarioStatus.APPROVED,
+        "reject": ScenarioStatus.REJECTED,
+        "draft": ScenarioStatus.DRAFT,
+    }
+    affected = 0
+    skipped = 0
+    with session_scope() as s:
+        for sid in body.ids:
+            sc = s.get(Scenario, sid)
+            if not sc:
+                skipped += 1
+                continue
+            if body.action == "delete":
+                s.delete(sc)
+                affected += 1
+            else:
+                sc.status = status_map[body.action]
+                affected += 1
+    return {"affected": affected, "skipped": skipped}
+
+
+class BulkNewsAction(BaseModel):
+    ids: list[int]
+    action: Literal["ignore", "score", "delete"]
+
+
+@app.post("/api/news/bulk")
+def bulk_news(body: BulkNewsAction, background: BackgroundTasks) -> dict:
+    """Toplu haber işlemi: ignore (atla), score (skorla), delete."""
+    if not body.ids:
+        return {"affected": 0, "skipped": 0, "queued": 0}
+
+    affected = 0
+    skipped = 0
+    queued = 0
+    with session_scope() as s:
+        for nid in body.ids:
+            n = s.get(News, nid)
+            if not n:
+                skipped += 1
+                continue
+            if body.action == "delete":
+                s.delete(n)
+                affected += 1
+            elif body.action == "ignore":
+                n.status = NewsStatus.IGNORED
+                affected += 1
+            elif body.action == "score":
+                queued += 1
+                # arka planda skor
+                def _score_one(news_id: int) -> None:
+                    with session_scope() as ss:
+                        nn = ss.get(News, news_id)
+                        if nn:
+                            try:
+                                score_news_and_save(nn, ss)
+                            except Exception as exc:
+                                log.warning(f"Bulk score #{news_id} hata: {exc}")
+                background.add_task(_score_one, nid)
+
+    return {"affected": affected, "skipped": skipped, "queued": queued}
 
 
 # ============ Clubs & Characters ============
