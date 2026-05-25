@@ -24,9 +24,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
 
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, desc, func, or_, select
 
@@ -525,16 +525,75 @@ def post_render(scenario_id: int, background: BackgroundTasks) -> dict:
     return {"status": "started", "scenario_id": scenario_id}
 
 
-@app.get("/api/scenarios/{scenario_id}/video")
-def get_video(scenario_id: int):
+@app.api_route("/api/scenarios/{scenario_id}/video", methods=["GET", "HEAD"])
+def get_video(scenario_id: int, request: Request, range: str | None = Header(default=None)) -> Response:
+    """Video stream — HTML5 <video> için tam Range request desteği.
+
+    HEAD: tarayıcılar oynatma öncesi dosya boyutu/varlık kontrolü için kullanır.
+    GET + Range: video player seek ettiğinde byte aralığı ister (206 Partial Content).
+    GET (Range yok): tüm dosyayı stream eder.
+    """
     video = _video_path_for(scenario_id)
     if not video.exists():
         raise HTTPException(404, "Video henüz üretilmedi")
+
+    video = video.resolve()  # symlink follow
+    file_size = video.stat().st_size
+
+    common_headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "public, max-age=0",
+        "Content-Type": "video/mp4",
+    }
+
+    if request.method == "HEAD":
+        return Response(
+            status_code=200,
+            headers={**common_headers, "Content-Length": str(file_size)},
+        )
+
+    if range:
+        try:
+            units, rng = range.split("=", 1)
+            if units.strip().lower() != "bytes":
+                raise ValueError
+            start_s, end_s = rng.split("-", 1)
+            start = int(start_s) if start_s else 0
+            end = int(end_s) if end_s else file_size - 1
+            end = min(end, file_size - 1)
+            if start < 0 or start > end:
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise HTTPException(416, "Geçersiz Range header")
+
+        chunk_size = end - start + 1
+
+        def iter_file(path: Path, offset: int, length: int, block: int = 64 * 1024):
+            remaining = length
+            with path.open("rb") as f:
+                f.seek(offset)
+                while remaining > 0:
+                    data = f.read(min(block, remaining))
+                    if not data:
+                        break
+                    remaining -= len(data)
+                    yield data
+
+        return StreamingResponse(
+            iter_file(video, start, chunk_size),
+            status_code=206,
+            headers={
+                **common_headers,
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Content-Length": str(chunk_size),
+            },
+        )
+
+    # Range yok — tüm dosya
     return FileResponse(
         video,
         media_type="video/mp4",
-        filename=video.name,
-        headers={"Accept-Ranges": "bytes"},
+        headers={**common_headers, "Content-Length": str(file_size)},
     )
 
 
