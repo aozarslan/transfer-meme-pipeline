@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
+  <title>Fenerbahçe background</title>
+  <rect x="0.00" y="0" width="108.00" height="1920" fill="#FFE000" />
+  <rect x="108.00" y="0" width="108.00" height="1920" fill="#003E7E" />
+  <rect x="216.00" y="0" width="108.00" height="1920" fill="#FFE000" />
+  <rect x="324.00" y="0" width="108.00" height="1920" fill="#003E7E" />
+  <rect x="432.00" y="0" width="108.00" height="1920" fill="#FFE000" />
+  <rect x="540.00" y="0" width="108.00" height="1920" fill="#003E7E" />
+  <rect x="648.00" y="0" width="108.00" height="1920" fill="#FFE000" />
+  <rect x="756.00" y="0" width="108.00" height="1920" fill="#003E7E" />
+  <rect x="864.00" y="0" width="108.00" height="1920" fill="#FFE000" />
+  <rect x="972.00" y="0" width="108.00" height="1920" fill="#003E7E" />
+
+  <radialGradient id="vignette" cx="50%" cy="50%" r="75%">
+    <stop offset="50%" stop-color="black" stop-opacity="0" />
+    <stop offset="100%" stop-color="black" stop-opacity="0.45" />
+  </radialGradient>
+  <rect width="1080" height="1920" fill="url(#vignette)" />
+</svg>

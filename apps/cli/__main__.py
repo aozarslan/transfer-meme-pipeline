@@ -23,6 +23,7 @@ from sqlalchemy import desc, select
 
 from apps.ingestion.runner import run_ingestion
 from apps.scenario.generator import generate_scenario
+from apps.video.renderer import render_scenario
 from shared.db.base import init_db, session_scope
 from shared.db.models import News, NewsStatus, Scenario, ScenarioTemplate
 from shared.db.seed import seed_all
@@ -121,6 +122,29 @@ def generate(news_id: int, template: str | None, dry_run: bool) -> None:
 
         result = generate_scenario(news, s, template=tmpl)
         _print_scenario(result.scenario)
+
+
+@cli.command()
+@click.argument("scenario_id", type=int)
+@click.option("--output", "output_name", default=None, help="Çıktı dosya adı")
+def render(scenario_id: int, output_name: str | None) -> None:
+    """Bir senaryoyu video'ya render et (Remotion)."""
+    with session_scope() as s:
+        scenario = s.get(Scenario, scenario_id)
+        if not scenario:
+            console.print(f"[red]Senaryo bulunamadı: id={scenario_id}[/]")
+            raise click.Abort()
+
+        result = render_scenario(scenario, s, output_name=output_name)
+        console.print(
+            Panel.fit(
+                f"[bold]Video hazır![/]\n"
+                f"Dosya: [cyan]{result.output_path}[/]\n"
+                f"Süre: {result.duration_seconds:.1f}s  •  Boyut: {result.size_mb:.1f} MB",
+                title="Render",
+                border_style="green",
+            )
+        )
 
 
 def _dry_run_preview(news: News, session, template: ScenarioTemplate | None) -> None:

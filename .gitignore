@@ -38,12 +38,16 @@ media/
 *.wav
 *.mp3
 
-# Node (frontend)
+# Node (frontend + Remotion)
 node_modules/
 .next/
 out/
 build/
 dist/
+.remotion/
+package-lock.json
+# Remotion build artifacts
+apps/video/remotion/out/
 
 # Editor & OS
 .vscode/
