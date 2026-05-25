@@ -23,10 +23,11 @@ export const TaraftarReaksiyon: React.FC<ScenarioProps> = (props) => {
       {/* Tüm video boyunca düşük seviye stadyum tezahürat ambiyansı */}
       <SfxCrowd atFrame={0} volume={0.13} durationFrames={totalFrames} />
 
-      {props.scenes.map((scene) => {
+      {props.scenes.map((scene, idx) => {
         const from = cumulative;
         const dur = sceneDurationFrames(scene);
         cumulative += dur;
+        const isLastScene = idx === props.scenes.length - 1;
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
             <PunchZoomWrapper durationInFrames={dur}>
@@ -35,6 +36,7 @@ export const TaraftarReaksiyon: React.FC<ScenarioProps> = (props) => {
                 accent={props.color_primary || "#fff"}
                 slideIn={scene.scene_id % 2 === 1 ? "left" : "right"}
                 durationFrames={dur}
+                emphasized={isLastScene}
               />
             </PunchZoomWrapper>
             <CornerSticker scene={scene} sceneDurationFrames={dur} />
@@ -55,7 +57,8 @@ const CinematicSceneCard: React.FC<{
   accent: string;
   slideIn: "left" | "right";
   durationFrames: number;
-}> = ({ scene, accent, slideIn, durationFrames }) => {
+  emphasized?: boolean;
+}> = ({ scene, accent, slideIn, durationFrames, emphasized = false }) => {
   const frame = useCurrentFrame();
   const opacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
 
@@ -107,6 +110,7 @@ const CinematicSceneCard: React.FC<{
           wordBoundaries={scene.word_boundaries}
           accentColor={accent}
           durationFrames={durationFrames}
+          emphasized={emphasized}
         />
       </AbsoluteFill>
     </AbsoluteFill>

@@ -13,6 +13,10 @@ export interface AnimatedCaptionProps {
   accentColor?: string;
   /** Sahne süresi (frame) — fallback timing için */
   durationFrames?: number;
+  /** Bu sahne punchline mi — emphasized rendering */
+  emphasized?: boolean;
+  /** Boyut override (default 64, emphasized 84) */
+  baseFontSize?: number;
 }
 
 export const AnimatedCaption: React.FC<AnimatedCaptionProps> = ({
@@ -20,7 +24,11 @@ export const AnimatedCaption: React.FC<AnimatedCaptionProps> = ({
   wordBoundaries,
   accentColor = "#fbbf24",
   durationFrames,
+  emphasized = false,
+  baseFontSize,
 }) => {
+  const fontSize = baseFontSize || (emphasized ? 80 : 64);
+  const activeBoost = emphasized ? 1.15 : 1.08;
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const currentMs = (frame / fps) * 1000;
@@ -67,15 +75,17 @@ export const AnimatedCaption: React.FC<AnimatedCaptionProps> = ({
           fps,
           config: { damping: 11, stiffness: 180 },
         });
-        const scale = interpolate(popProgress, [0, 1], [0.4, isActive ? 1.08 : 1.0]);
+        const scale = interpolate(popProgress, [0, 1], [0.4, isActive ? activeBoost : 1.0]);
         const opacity = interpolate(localFrame, [0, 4], [0, 1], { extrapolateRight: "clamp" });
-        const lift = isActive ? -8 : 0;
+        const lift = isActive ? (emphasized ? -16 : -8) : 0;
 
-        // Renkler: aktif sarı + glow, geçmiş hafif soluk, gelecek yok (return null)
+        // Renkler: aktif sarı + glow, geçmiş hafif soluk, gelecek yok
         const color = isActive ? accentColor : isPast ? "#e6e6e6" : "#fff";
         const stroke = isActive ? "rgba(0,0,0,0.85)" : "rgba(0,0,0,0.6)";
         const glow = isActive
-          ? `0 0 14px ${accentColor}, 0 0 28px ${accentColor}80`
+          ? emphasized
+            ? `0 0 20px ${accentColor}, 0 0 40px ${accentColor}, 0 0 60px ${accentColor}80`
+            : `0 0 14px ${accentColor}, 0 0 28px ${accentColor}80`
           : "none";
 
         return (
@@ -87,12 +97,12 @@ export const AnimatedCaption: React.FC<AnimatedCaptionProps> = ({
               opacity,
               color,
               fontFamily: "system-ui, -apple-system, sans-serif",
-              fontSize: 64,
+              fontSize,
               fontWeight: 900,
               lineHeight: 1,
               letterSpacing: 0.5,
               textShadow: glow,
-              WebkitTextStroke: `3px ${stroke}`,
+              WebkitTextStroke: `${emphasized ? 4 : 3}px ${stroke}`,
               filter: isActive ? "drop-shadow(0 6px 12px rgba(0,0,0,0.7))" : "drop-shadow(0 3px 6px rgba(0,0,0,0.6))",
               transition: "color 80ms linear",
             }}
