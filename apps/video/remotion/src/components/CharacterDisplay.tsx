@@ -11,9 +11,17 @@ export interface CharacterDisplayProps {
   /** Bu sahnedeki karakter aktif mi (konuşuyor mu) */
   active?: boolean;
   slideIn?: "left" | "right" | "none";
+  durationFrames?: number;
+  glowColor?: string;
 }
 
-export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({ scene, active = true, slideIn = "none" }) => {
+export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
+  scene,
+  active = true,
+  slideIn = "none",
+  durationFrames,
+  glowColor,
+}) => {
   if (scene.character_image_url && scene.character_mouth_box) {
     return (
       <CharacterPhoto
@@ -25,6 +33,8 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({ scene, activ
         gesture={active ? scene.gesture : undefined}
         talking={active}
         slideIn={slideIn}
+        durationFrames={durationFrames}
+        glowColor={glowColor}
       />
     );
   }

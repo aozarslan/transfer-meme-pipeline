@@ -1,16 +1,16 @@
 /**
- * Gerçek karakter resmi + üstünde animasyonlu ağız overlay.
+ * Sinematik karakter resmi — Ken Burns + breathing + glow halo + animasyonlu ağız.
  *
- * Kullanım:
- *   <CharacterPhoto
- *     imageUrl="character_images/5.png"  (Remotion publicDir altında)
- *     mouthBox={{x: 0.42, y: 0.55, w: 0.16, h: 0.10}}
- *     audioAmplitudes={[...]}
- *     emotion="dramatik"
- *     gesture="raise-fist"
- *   />
+ *  Animasyon katmanları:
+ *   - Outer glow halo (kulüp rengi, nefes alıp veren parlama)
+ *   - Ken Burns: yavaş zoom 1.0 → 1.08 + hafif pan
+ *   - Breathing: subtle scale pulsation (~5 BPM)
+ *   - Head bob/tilt (emotion'a göre)
+ *   - Slide-in entry
+ *   - Mouth overlay (amplitude bazlı)
+ *   - Gesture overrides
  */
-import { interpolate, useCurrentFrame, useVideoConfig, spring, Img, staticFile } from "remotion";
+import { interpolate, useCurrentFrame, useVideoConfig, spring, Img, staticFile, AbsoluteFill } from "remotion";
 import type { Gesture, WordBoundary } from "../types";
 
 export interface CharacterPhotoProps {
@@ -22,6 +22,10 @@ export interface CharacterPhotoProps {
   gesture?: Gesture;
   talking?: boolean;
   slideIn?: "left" | "right" | "none";
+  /** Sahne süresi (frame) — Ken Burns timing'i için */
+  durationFrames?: number;
+  /** Glow halo rengi (kulüp rengi) */
+  glowColor?: string;
 }
 
 export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
@@ -33,6 +37,8 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   gesture,
   talking = true,
   slideIn = "none",
+  durationFrames = 150,
+  glowColor = "#fbbf24",
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -47,8 +53,22 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
       : 0;
   const entryOpacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
 
-  // --- Head movement (entire image rotates/translates) ---
-  const baseBobAmp = emotion === "hararetli" ? 8 : 4;
+  // --- Ken Burns: yavaş zoom + hafif pan sahne boyunca ---
+  const kbProgress = interpolate(frame, [0, durationFrames], [0, 1], { extrapolateRight: "clamp" });
+  const kbScale = interpolate(kbProgress, [0, 1], [1.0, 1.08]);
+  const kbPanX = interpolate(kbProgress, [0, 1], [-15, 15]);
+  const kbPanY = interpolate(kbProgress, [0, 1], [-8, 8]);
+
+  // --- Breathing: ~12 BPM scale pulse (subtle) ---
+  const breathing = 1 + Math.sin(frame * 0.08) * 0.012;
+
+  // --- Glow halo intensity (pulse + amplitude reactive) ---
+  const ampIdx = Math.min(frame, (audioAmplitudes?.length || 1) - 1);
+  const currentAmp = audioAmplitudes?.[ampIdx] ?? 0;
+  const glowPulse = 0.45 + Math.sin(frame * 0.12) * 0.15 + currentAmp * 0.4;
+
+  // --- Head bob (subtle, emotion bazlı) ---
+  const baseBobAmp = emotion === "hararetli" ? 6 : 3;
   const baseBobFreq = emotion === "hararetli" ? 0.18 : 0.08;
   let bobY = Math.sin(frame * baseBobFreq) * baseBobAmp;
   let tilt = (
@@ -58,28 +78,22 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
     0
   );
 
-  if (gesture === "nod") {
-    bobY = Math.sin(frame * 0.35) * 14;
-  } else if (gesture === "shake") {
-    tilt = Math.sin(frame * 0.45) * 10;
-  } else if (gesture === "laugh") {
+  if (gesture === "nod") bobY = Math.sin(frame * 0.35) * 14;
+  else if (gesture === "shake") tilt = Math.sin(frame * 0.45) * 10;
+  else if (gesture === "laugh") {
     bobY = Math.sin(frame * 0.55) * 10;
     tilt = Math.sin(frame * 0.4) * 3;
   } else if (gesture === "facepalm") {
-    tilt = 14;
-    bobY = 10;
-  } else if (gesture === "shrug") {
-    bobY = -8;
-  }
+    tilt = 14; bobY = 10;
+  } else if (gesture === "shrug") bobY = -8;
 
-  // --- Mouth openness from audio ---
+  // --- Mouth openness ---
   let mouthOpenness: number;
   if (!talking) {
     mouthOpenness = 0.1;
   } else if (audioAmplitudes && audioAmplitudes.length > 0) {
-    const idx = Math.min(frame, audioAmplitudes.length - 1);
-    const start = Math.max(0, idx - 2);
-    const recent = audioAmplitudes.slice(start, idx + 1);
+    const start = Math.max(0, ampIdx - 2);
+    const recent = audioAmplitudes.slice(start, ampIdx + 1);
     const smoothed = recent.reduce((a, b) => a + b, 0) / recent.length;
     mouthOpenness = Math.min(1.0, smoothed * 1.2);
   } else if (wordBoundaries && wordBoundaries.length > 0) {
@@ -96,7 +110,6 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   if (gesture === "laugh") mouthOpenness = Math.max(mouthOpenness, 0.65);
   if (gesture === "facepalm") mouthOpenness = 0.1;
 
-  // Mouth overlay positioning (in % of container)
   const mx = mouthBox.x * 100;
   const my = mouthBox.y * 100;
   const mw = mouthBox.w * 100;
@@ -108,65 +121,80 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
       width: "100%",
       height: "100%",
       opacity: entryOpacity,
-      transform: `translateX(${slideOffset}px) translateY(${bobY}px) rotate(${tilt}deg)`,
-      transformOrigin: "center",
+      transform: `translateX(${slideOffset}px)`,
     }}>
-      {/* Karakter resmi */}
-      <Img
-        src={staticFile(imageUrl)}
-        style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          objectPosition: "center",
-        }}
-      />
+      {/* Glow halo arkada — kulüp rengi nefes alıyor */}
+      <AbsoluteFill style={{
+        background: `radial-gradient(circle at 50% 50%, ${glowColor}${Math.round(glowPulse * 255).toString(16).padStart(2, "0")} 0%, transparent 55%)`,
+        filter: "blur(8px)",
+        transform: `scale(${1.1 + currentAmp * 0.05})`,
+      }} />
 
-      {/* Ağız overlay — mouth_box bölgesinde */}
+      {/* Karakter + Ken Burns + bob + tilt + breathing */}
       <div style={{
         position: "absolute",
-        left: `${mx}%`,
-        top: `${my}%`,
-        width: `${mw}%`,
-        height: `${mh}%`,
+        inset: 0,
+        transform: `
+          scale(${kbScale * breathing})
+          translate(${kbPanX + 0}px, ${kbPanY + bobY}px)
+          rotate(${tilt}deg)
+        `,
+        transformOrigin: "center 40%",
       }}>
-        {/* Açık ağız simulasyonu — kara oval, amplitude'a göre ölçek */}
+        <Img
+          src={staticFile(imageUrl)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            objectPosition: "center",
+            filter: "drop-shadow(0 18px 30px rgba(0,0,0,0.55))",
+          }}
+        />
+
+        {/* Animasyonlu ağız */}
         <div style={{
           position: "absolute",
-          left: "10%",
-          top: `${50 - mouthOpenness * 28}%`,
-          width: "80%",
-          height: `${mouthOpenness * 56}%`,
-          background: "#2a0808",
-          borderRadius: "50%",
-          boxShadow: "inset 0 -4px 8px rgba(0,0,0,0.5), 0 0 6px rgba(0,0,0,0.4)",
-          transition: "all 30ms linear",
+          left: `${mx}%`,
+          top: `${my}%`,
+          width: `${mw}%`,
+          height: `${mh}%`,
         }}>
-          {/* Diş şeridi — geniş açıldığında */}
-          {mouthOpenness > 0.55 && (
-            <div style={{
-              position: "absolute",
-              left: "12%",
-              top: "12%",
-              width: "76%",
-              height: "20%",
-              background: "rgba(255, 248, 220, 0.95)",
-              borderRadius: "20%",
-            }} />
-          )}
-          {/* Dil hint */}
-          {mouthOpenness > 0.4 && (
-            <div style={{
-              position: "absolute",
-              left: "30%",
-              bottom: "8%",
-              width: "40%",
-              height: "30%",
-              background: "#7a2020",
-              borderRadius: "50%",
-              opacity: 0.7,
-            }} />
-          )}
+          <div style={{
+            position: "absolute",
+            left: "10%",
+            top: `${50 - mouthOpenness * 28}%`,
+            width: "80%",
+            height: `${mouthOpenness * 56}%`,
+            background: "#2a0808",
+            borderRadius: "50%",
+            boxShadow: "inset 0 -4px 8px rgba(0,0,0,0.5), 0 0 6px rgba(0,0,0,0.4)",
+            transition: "all 30ms linear",
+          }}>
+            {mouthOpenness > 0.55 && (
+              <div style={{
+                position: "absolute",
+                left: "12%",
+                top: "12%",
+                width: "76%",
+                height: "20%",
+                background: "rgba(255, 248, 220, 0.95)",
+                borderRadius: "20%",
+              }} />
+            )}
+            {mouthOpenness > 0.4 && (
+              <div style={{
+                position: "absolute",
+                left: "30%",
+                bottom: "8%",
+                width: "40%",
+                height: "30%",
+                background: "#7a2020",
+                borderRadius: "50%",
+                opacity: 0.7,
+              }} />
+            )}
+          </div>
         </div>
       </div>
 
@@ -177,7 +205,9 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           right: "10%",
           bottom: "12%",
           fontSize: "120px",
-          textShadow: "0 4px 12px rgba(0,0,0,0.6)",
+          textShadow: "0 4px 16px rgba(0,0,0,0.7)",
+          animation: "none",
+          transform: `translateY(${Math.sin(frame * 0.4) * 6}px)`,
         }}>
           ✊
         </div>
