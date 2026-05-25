@@ -20,6 +20,9 @@ alembic==1.14.0
 openai==1.59.7
 anthropic==0.42.0  # ilerde
 
+# TTS (ücretsiz, Microsoft Edge sesleri)
+edge-tts==7.2.8
+
 # CLI & utils
 click==8.1.8
 rich==13.9.4
