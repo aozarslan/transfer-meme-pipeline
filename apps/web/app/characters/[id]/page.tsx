@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, Upload, Trash2, Save, MousePointer2, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Upload, Trash2, Save, MousePointer2, Image as ImageIcon, Check } from "lucide-react";
 import { api, type Character, type MouthBox } from "@/lib/api";
 
 const DEFAULT_MOUTH: MouthBox = { x: 0.42, y: 0.55, w: 0.16, h: 0.10 };
@@ -16,6 +16,7 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
   const [mouth, setMouth] = useState<MouthBox>(DEFAULT_MOUTH);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const [imgBust, setImgBust] = useState(0);
   const [previewLipsync, setPreviewLipsync] = useState(false);
 
@@ -65,12 +66,17 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
     try {
       const c = await api.characters.update(charId, { mouth_box: mouth });
       setCharacter(c);
+      setSavedAt(Date.now());
+      // 3 saniye sonra "Kaydedildi" kaybolsun
+      setTimeout(() => setSavedAt((prev) => (Date.now() - (prev ?? 0) >= 2900 ? null : prev)), 3000);
     } catch (err) {
       alert("Kaydedilemedi: " + (err as Error).message);
     } finally {
       setSaving(false);
     }
   };
+
+  const justSaved = savedAt !== null && Date.now() - savedAt < 3000;
 
   if (loading) {
     return <div className="text-[var(--color-text-muted)]">Yükleniyor...</div>;
@@ -180,11 +186,33 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
               <button
                 onClick={saveMouth}
                 disabled={saving}
-                className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-success)] hover:opacity-90 text-white font-semibold text-sm disabled:opacity-50"
+                className={
+                  "mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-semibold text-sm disabled:opacity-50 transition-colors " +
+                  (justSaved
+                    ? "bg-[var(--color-success)] text-white"
+                    : "bg-[var(--color-success)] hover:opacity-90 text-white")
+                }
               >
-                <Save className={saving ? "w-4 h-4 spin" : "w-4 h-4"} />
-                {saving ? "Kaydediliyor..." : "Ağız bölgesini kaydet"}
+                {justSaved ? (
+                  <>
+                    <Check className="w-4 h-4" /> Kaydedildi ✓
+                  </>
+                ) : saving ? (
+                  <>
+                    <Save className="w-4 h-4 spin" /> Kaydediliyor...
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" /> Ağız bölgesini kaydet
+                  </>
+                )}
               </button>
+              {character.mouth_box && (
+                <div className="mt-2 text-[10px] text-[var(--color-text-muted)] font-mono">
+                  DB'deki: x={character.mouth_box.x.toFixed(3)} y={character.mouth_box.y.toFixed(3)}
+                  {" "}w={character.mouth_box.w.toFixed(3)} h={character.mouth_box.h.toFixed(3)}
+                </div>
+              )}
             </div>
           )}
 
