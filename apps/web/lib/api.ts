@@ -213,6 +213,18 @@ export const api = {
   trends: (windowHours = 48) =>
     request<TrendsResponse>(`/trends?window_hours=${windowHours}`),
 
+  health: () => request<{
+    overall: "ok" | "warning" | "error";
+    errors: number;
+    warnings: number;
+    uptime_s: number;
+    checks: Array<{
+      name: string;
+      status: "ok" | "warning" | "error";
+      detail: string;
+    }>;
+  }>(`/health`),
+
   settings: {
     get: () => request<{
       environment: string;
@@ -281,6 +293,11 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ ids, action }),
       }),
+    regenScene: (id: number, sceneIdx: number, hint?: string) =>
+      request<{ scene: Scene; scene_idx: number }>(
+        `/scenarios/${id}/scenes/${sceneIdx}/regenerate`,
+        { method: "POST", body: JSON.stringify({ hint: hint || null }) }
+      ),
     videoUrl: (id: number) => `${API_BASE}/scenarios/${id}/video`,
     thumbnailUrl: (id: number) => `${API_BASE}/scenarios/${id}/thumbnail`,
     sceneAudioUrl: (id: number, sceneIdx: number) =>

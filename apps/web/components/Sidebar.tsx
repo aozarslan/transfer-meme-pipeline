@@ -29,7 +29,7 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col">
+    <aside className="hidden md:flex fixed left-0 top-0 h-screen w-64 bg-[var(--color-surface)] border-r border-[var(--color-border)] flex-col">
       {/* Logo */}
       <div className="px-6 py-7 border-b border-[var(--color-border)]">
         <div className="flex items-center gap-3">

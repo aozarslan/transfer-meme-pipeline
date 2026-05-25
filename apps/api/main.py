@@ -52,6 +52,8 @@ from shared.utils.logging import get_logger
 
 log = get_logger(__name__)
 
+APP_START_TIME = datetime.utcnow()
+
 app = FastAPI(
     title="transferhaberleri API",
     version="0.1.0",
@@ -767,6 +769,48 @@ def remix_scenario(scenario_id: int, req: RemixRequest) -> ScenarioOut:
         return ScenarioOut.from_orm(copy)
 
 
+class RegenSceneRequest(BaseModel):
+    hint: str | None = None
+
+
+@app.post("/api/scenarios/{scenario_id}/scenes/{scene_idx}/regenerate")
+def regenerate_scene_endpoint(
+    scenario_id: int,
+    scene_idx: int,
+    req: RegenSceneRequest,
+) -> dict:
+    """Tek sahnenin replik+visual_note kısmını LLM ile yenile."""
+    from apps.scenario.scene_regen import regenerate_scene
+
+    with session_scope() as s:
+        sc = s.get(Scenario, scenario_id)
+        if not sc:
+            raise HTTPException(404, "Senaryo bulunamadı")
+        if scene_idx < 0 or scene_idx >= len(sc.scenes or []):
+            raise HTTPException(400, f"Sahne index hatalı: {scene_idx}")
+
+        try:
+            new_scene = regenerate_scene(sc, scene_idx, s, hint=req.hint)
+        except Exception as exc:
+            raise HTTPException(500, f"Yenileme başarısız: {exc}")
+
+        # TTS önbelleğini iptal et — replik değişti, yeniden TTS gerek
+        new_scene.pop("audio_path", None)
+        new_scene.pop("audio_url", None)
+        new_scene.pop("amplitudes", None)
+
+        # Sahneyi güncelle
+        updated = list(sc.scenes or [])
+        updated[scene_idx] = new_scene
+        sc.scenes = updated
+        s.flush()
+
+        return {
+            "scene": new_scene,
+            "scene_idx": scene_idx,
+        }
+
+
 @app.post("/api/scenarios/{scenario_id}/render")
 def post_render(scenario_id: int, background: BackgroundTasks) -> dict:
     """Render'ı arka planda başlat. Frontend polling ile durumu izleyebilir."""
@@ -1448,6 +1492,109 @@ def patch_settings(req: SettingsPatchRequest) -> dict:
         object.__setattr__(settings, "humor_level", req.humor_level)
         log.info(f"humor_level → {req.humor_level}")
     return get_settings()
+
+
+@app.get("/api/health")
+def health() -> dict:
+    """Sistem sağlık paneli — frontend system status sayfası için.
+
+    Kontrolleri tek seferlik yapar; cache yok. Çoğu check < 50ms.
+    """
+    import shutil
+    import os
+
+    checks: list[dict] = []
+
+    # 1. Database
+    try:
+        with session_scope() as s:
+            news_count = s.scalar(select(func.count()).select_from(News))
+            scenario_count = s.scalar(select(func.count()).select_from(Scenario))
+        checks.append({
+            "name": "Veritabanı",
+            "status": "ok",
+            "detail": f"{news_count} haber, {scenario_count} senaryo",
+        })
+    except Exception as exc:
+        checks.append({"name": "Veritabanı", "status": "error", "detail": str(exc)[:100]})
+
+    # 2. ffmpeg
+    if shutil.which("ffmpeg"):
+        checks.append({"name": "ffmpeg", "status": "ok", "detail": "PATH'te bulundu"})
+    else:
+        checks.append({
+            "name": "ffmpeg",
+            "status": "error",
+            "detail": "brew install ffmpeg — render için gerekli",
+        })
+
+    # 3. OpenAI
+    if settings.has_openai:
+        checks.append({"name": "OpenAI", "status": "ok", "detail": settings.openai_model})
+    else:
+        checks.append({
+            "name": "OpenAI",
+            "status": "warning",
+            "detail": ".env dosyasına OPENAI_API_KEY ekle",
+        })
+
+    # 4. edge-tts
+    try:
+        import edge_tts  # noqa: F401
+        checks.append({"name": "edge-tts", "status": "ok", "detail": "Microsoft TR sesleri"})
+    except ImportError:
+        checks.append({"name": "edge-tts", "status": "error", "detail": "pip install edge-tts"})
+
+    # 5. Remotion bundle
+    remotion = Path(__file__).resolve().parents[2] / "apps" / "video" / "remotion"
+    if (remotion / "node_modules").exists():
+        checks.append({"name": "Remotion", "status": "ok", "detail": "node_modules hazır"})
+    else:
+        checks.append({
+            "name": "Remotion",
+            "status": "warning",
+            "detail": "cd apps/video/remotion && npm install",
+        })
+
+    # 6. Output dir yazılabilir mi
+    output_dir = DATA_DIR / "output"
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        videos = list(output_dir.glob("*.mp4"))
+        checks.append({
+            "name": "Çıktı klasörü",
+            "status": "ok",
+            "detail": f"{len(videos)} video • {output_dir.relative_to(Path.cwd()) if output_dir.is_relative_to(Path.cwd()) else output_dir}",
+        })
+    except Exception as exc:
+        checks.append({"name": "Çıktı klasörü", "status": "error", "detail": str(exc)[:100]})
+
+    # 7. Disk alanı
+    try:
+        usage = shutil.disk_usage(output_dir)
+        free_gb = usage.free / (1024**3)
+        pct = (usage.free / usage.total) * 100
+        status = "ok" if free_gb > 2 else "warning" if free_gb > 0.5 else "error"
+        checks.append({
+            "name": "Disk alanı",
+            "status": status,
+            "detail": f"{free_gb:.1f} GB boş ({pct:.0f}%)",
+        })
+    except Exception as exc:
+        checks.append({"name": "Disk alanı", "status": "warning", "detail": str(exc)[:80]})
+
+    # Toplam durum
+    err_count = sum(1 for c in checks if c["status"] == "error")
+    warn_count = sum(1 for c in checks if c["status"] == "warning")
+    overall = "error" if err_count > 0 else "warning" if warn_count > 0 else "ok"
+
+    return {
+        "overall": overall,
+        "errors": err_count,
+        "warnings": warn_count,
+        "checks": checks,
+        "uptime_s": int((datetime.utcnow() - APP_START_TIME).total_seconds()),
+    }
 
 
 @app.get("/")

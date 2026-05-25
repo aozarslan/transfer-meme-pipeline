@@ -329,6 +329,7 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
                 scene={sc}
                 characters={characters}
                 totalScenes={editScenes.length}
+                scenarioId={scenarioId}
                 onChange={(patch) => updateScene(idx, patch)}
                 onDelete={() => deleteScene(idx)}
                 onMove={(dir) => moveScene(idx, dir)}
@@ -609,6 +610,7 @@ function SceneEditCard({
   scene,
   characters,
   totalScenes,
+  scenarioId,
   onChange,
   onDelete,
   onMove,
@@ -617,10 +619,34 @@ function SceneEditCard({
   scene: Scene;
   characters: Character[];
   totalScenes: number;
+  scenarioId: number;
   onChange: (patch: Partial<Scene>) => void;
   onDelete: () => void;
   onMove: (dir: -1 | 1) => void;
 }) {
+  const toast = useToast();
+  const [regenerating, setRegenerating] = useState(false);
+  const [hintOpen, setHintOpen] = useState(false);
+  const [hint, setHint] = useState("");
+
+  const regen = async () => {
+    setRegenerating(true);
+    const tid = toast.show({ kind: "loading", title: "Sahne yenileniyor...", detail: hint || "GPT-4o yazıyor" });
+    try {
+      const r = await api.scenarios.regenScene(scenarioId, idx, hint || undefined);
+      toast.dismiss(tid);
+      onChange({ dialog: r.scene.dialog, visual_note: r.scene.visual_note });
+      toast.show({ kind: "success", title: "Yenilendi", detail: r.scene.dialog.slice(0, 60) + "..." });
+      setHint("");
+      setHintOpen(false);
+    } catch (e) {
+      toast.dismiss(tid);
+      toast.show({ kind: "error", title: "Yenileme başarısız", detail: (e as Error).message });
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
   return (
     <div className="p-4 rounded-xl bg-[var(--color-surface)] border-2 border-[var(--color-accent)]/30">
       <div className="flex items-center gap-3 mb-3">
@@ -657,6 +683,15 @@ function SceneEditCard({
           </button>
         </div>
         <button
+          onClick={() => setHintOpen((v) => !v)}
+          disabled={regenerating}
+          title="AI ile yeniden yaz"
+          className="px-2 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 text-xs font-bold disabled:opacity-50 flex items-center gap-1"
+        >
+          <RefreshCcw className={regenerating ? "w-3.5 h-3.5 spin" : "w-3.5 h-3.5"} />
+          AI
+        </button>
+        <button
           onClick={onDelete}
           className="p-1.5 rounded-lg text-[var(--color-danger)] hover:bg-[var(--color-danger)]/15"
           title="Sahneyi sil"
@@ -664,6 +699,32 @@ function SceneEditCard({
           <Trash2 className="w-4 h-4" />
         </button>
       </div>
+
+      {hintOpen && (
+        <div className="mb-3 p-3 rounded-lg bg-purple-500/5 border border-purple-500/20 flex items-center gap-2">
+          <input
+            type="text"
+            value={hint}
+            onChange={(e) => setHint(e.target.value)}
+            placeholder={`Yönerge: "daha alaycı", "Aziz Yıldırım'a sataş", "Mourinho stilinde"...`}
+            className="flex-1 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm focus:border-[var(--color-accent)] focus:outline-none"
+            onKeyDown={(e) => { if (e.key === "Enter") regen(); }}
+          />
+          <button
+            onClick={regen}
+            disabled={regenerating}
+            className="px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold disabled:opacity-50"
+          >
+            {regenerating ? "..." : "Üret"}
+          </button>
+          <button
+            onClick={() => { setHint(""); setHintOpen(false); }}
+            className="p-2 rounded-lg hover:bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
+          >
+            <XCircle className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       <textarea
         value={scene.dialog}

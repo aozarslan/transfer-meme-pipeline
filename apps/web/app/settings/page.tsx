@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Settings as SettingsIcon, Check, X, Save } from "lucide-react";
+import { Settings as SettingsIcon, Check, X, Save, Activity, AlertTriangle, RefreshCcw } from "lucide-react";
 import { api } from "@/lib/api";
 
 type Settings = {
@@ -18,12 +18,16 @@ type Settings = {
   log_level: string;
 };
 
+type Health = Awaited<ReturnType<typeof api.health>>;
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [humor, setHumor] = useState(7);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
 
   const load = async () => {
     try {
@@ -35,7 +39,22 @@ export default function SettingsPage() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  const loadHealth = async () => {
+    setHealthLoading(true);
+    try {
+      setHealth(await api.health());
+    } catch {/* ignore */}
+    finally {
+      setHealthLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    loadHealth();
+    const t = setInterval(loadHealth, 30000);
+    return () => clearInterval(t);
+  }, []);
 
   const save = async () => {
     setSaving(true);
@@ -64,6 +83,64 @@ export default function SettingsPage() {
         </div>
         <p className="text-[var(--color-text-muted)]">Sistem ayarları ve sağlayıcı durumu</p>
       </header>
+
+      {/* Health panel */}
+      {health && (
+        <div className={`mb-6 p-5 rounded-xl border ${
+          health.overall === "ok" ? "bg-[var(--color-success)]/10 border-[var(--color-success)]/30" :
+          health.overall === "warning" ? "bg-[var(--color-warning)]/10 border-[var(--color-warning)]/30" :
+          "bg-[var(--color-danger)]/10 border-[var(--color-danger)]/30"
+        }`}>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              {health.overall === "ok" ? (
+                <Activity className="w-5 h-5 text-[var(--color-success)]" />
+              ) : (
+                <AlertTriangle className={`w-5 h-5 ${health.overall === "warning" ? "text-[var(--color-warning)]" : "text-[var(--color-danger)]"}`} />
+              )}
+              <h2 className="text-sm font-bold uppercase tracking-wider">
+                Sistem Durumu —{" "}
+                <span className={
+                  health.overall === "ok" ? "text-[var(--color-success)]" :
+                  health.overall === "warning" ? "text-[var(--color-warning)]" :
+                  "text-[var(--color-danger)]"
+                }>
+                  {health.overall === "ok" ? "tüm sistemler çalışıyor" :
+                   health.overall === "warning" ? `${health.warnings} uyarı` :
+                   `${health.errors} kritik hata`}
+                </span>
+              </h2>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-[var(--color-text-muted)]">
+                uptime {Math.floor(health.uptime_s / 60)} dk
+              </span>
+              <button
+                onClick={loadHealth}
+                disabled={healthLoading}
+                className="p-1.5 rounded-lg hover:bg-[var(--color-surface-2)]"
+              >
+                <RefreshCcw className={healthLoading ? "w-3.5 h-3.5 spin" : "w-3.5 h-3.5"} />
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
+            {health.checks.map((c) => (
+              <div key={c.name} className="flex items-center gap-2 p-2 rounded-lg bg-[var(--color-surface)]/50">
+                <div className={`w-2 h-2 rounded-full ${
+                  c.status === "ok" ? "bg-[var(--color-success)]" :
+                  c.status === "warning" ? "bg-[var(--color-warning)]" :
+                  "bg-[var(--color-danger)]"
+                } ${c.status === "ok" ? "pulse-dot" : ""}`} />
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-xs">{c.name}</div>
+                  <div className="text-[10px] text-[var(--color-text-muted)] truncate" title={c.detail}>{c.detail}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Mizah seviyesi */}
