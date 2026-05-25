@@ -47,6 +47,7 @@ dist/
 .remotion/
 package-lock.json
 next-env.d.ts
+*.tsbuildinfo
 # Remotion build artifacts
 apps/video/remotion/out/
 
