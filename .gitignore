@@ -46,8 +46,15 @@ build/
 dist/
 .remotion/
 package-lock.json
+next-env.d.ts
 # Remotion build artifacts
 apps/video/remotion/out/
+
+# Backup files
+*.bak
+
+# Editor scaffold
+.claude/
 
 # Editor & OS
 .vscode/

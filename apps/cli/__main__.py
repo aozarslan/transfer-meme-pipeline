@@ -174,6 +174,67 @@ def _dry_run_preview(news: News, session, template: ScenarioTemplate | None) -> 
 
 
 @cli.command()
+@click.option("--api-port", default=8000, help="FastAPI portu")
+@click.option("--web-port", default=3000, help="Next.js portu")
+def serve(api_port: int, web_port: int) -> None:
+    """Dashboard sunucularını başlat (FastAPI + Next.js).
+
+    İki proseti aynı anda çalıştırır:
+      - apps.api.main (uvicorn) → http://localhost:8000
+      - apps/web (next dev) → http://localhost:3000
+
+    Ctrl+C ile her ikisi de durur.
+    """
+    import os
+    import signal
+    import subprocess
+    from pathlib import Path
+    import time
+
+    project_root = Path(__file__).resolve().parent.parent.parent
+    web_dir = project_root / "apps" / "web"
+    venv_python = project_root / ".venv" / "bin" / "python"
+
+    console.print(
+        Panel.fit(
+            f"[bold green]FastAPI:[/]  http://localhost:{api_port}\n"
+            f"[bold green]Dashboard:[/] http://localhost:{web_port}\n\n"
+            f"[dim]Ctrl+C ile durdur[/]",
+            title="🚀 transferhaberleri",
+            border_style="green",
+        )
+    )
+
+    api_proc = subprocess.Popen(
+        [str(venv_python), "-m", "uvicorn", "apps.api.main:app", "--port", str(api_port)],
+        cwd=str(project_root),
+    )
+    time.sleep(1)
+    web_proc = subprocess.Popen(
+        ["npm", "run", "dev", "--", "-p", str(web_port)],
+        cwd=str(web_dir),
+    )
+
+    def cleanup(*_):
+        console.print("\n[yellow]Sunucular durduruluyor...[/]")
+        for p in (api_proc, web_proc):
+            try:
+                p.terminate()
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+        os._exit(0)
+
+    signal.signal(signal.SIGINT, cleanup)
+    signal.signal(signal.SIGTERM, cleanup)
+
+    try:
+        api_proc.wait()
+    except KeyboardInterrupt:
+        cleanup()
+
+
+@cli.command()
 def demo() -> None:
     """Uçtan-uca demo: gerekirse ingest et, ilk uygun haberi al, senaryo üret."""
     init_db()
