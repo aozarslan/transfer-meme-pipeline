@@ -45,7 +45,26 @@ export type Scene = {
   visual_note?: string;
   duration_ms: number;
   emotion?: string;
+  gesture?: string;
 };
+
+export const EMOTIONS = [
+  "dramatik", "alaycı", "hüzünlü", "hararetli",
+  "sakin", "şaşkın", "sinirli", "tutkulu",
+] as const;
+
+export const GESTURES = [
+  "nod", "shake", "point", "shrug",
+  "raise-fist", "facepalm", "laugh",
+] as const;
+
+export const TEMPLATES = [
+  { value: "breaking_news", label: "Breaking News" },
+  { value: "kulup_toplantisi", label: "Kulüp Toplantısı" },
+  { value: "ic_ses", label: "İç Ses" },
+  { value: "taraftar_reaksiyon", label: "Taraftar Reaksiyon" },
+  { value: "part_serisi", label: "Part Serisi" },
+] as const;
 
 export type ScenarioItem = {
   id: number;
@@ -119,6 +138,16 @@ export const api = {
       request<ScenarioItem>(`/scenarios/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ status }),
+      }),
+    update: (id: number, patch: { title?: string; scenes?: Scene[]; duration_seconds?: number }) =>
+      request<ScenarioItem>(`/scenarios/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    createManual: (data: { news_id: number; template?: string; title?: string; scenes?: Scene[] }) =>
+      request<ScenarioItem>(`/scenarios`, {
+        method: "POST",
+        body: JSON.stringify(data),
       }),
     render: (id: number) =>
       request<{ status: string }>(`/scenarios/${id}/render`, { method: "POST" }),

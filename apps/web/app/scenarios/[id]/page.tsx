@@ -10,11 +10,23 @@ import {
   RefreshCcw,
   Film,
   MessageSquare,
+  Pencil,
+  Plus,
+  Trash2,
+  Save,
+  XCircle,
 } from "lucide-react";
-import { api, type ScenarioItem } from "@/lib/api";
+import {
+  api,
+  type ScenarioItem,
+  type Scene,
+  type Character,
+  EMOTIONS,
+  GESTURES,
+} from "@/lib/api";
 import { Badge } from "@/components/Badge";
 
-const TEMPLATES: Record<string, string> = {
+const TEMPLATE_LABELS: Record<string, string> = {
   breaking_news: "Breaking News",
   kulup_toplantisi: "Kulüp Toplantısı",
   ic_ses: "İç Ses",
@@ -27,14 +39,26 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
   const scenarioId = parseInt(id, 10);
 
   const [scenario, setScenario] = useState<ScenarioItem | null>(null);
+  const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [videoBust, setVideoBust] = useState(0);
 
+  // Edit mode state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editScenes, setEditScenes] = useState<Scene[]>([]);
+  const [saving, setSaving] = useState(false);
+
   const load = async () => {
     try {
-      setScenario(await api.scenarios.get(scenarioId));
+      const [sc, chs] = await Promise.all([
+        api.scenarios.get(scenarioId),
+        api.characters.list(),
+      ]);
+      setScenario(sc);
+      setCharacters(chs);
     } catch (e) {
       console.error(e);
     } finally {
@@ -47,7 +71,6 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenarioId]);
 
-  // Render sürüyorsa video gelene kadar 5sn'de bir polling
   useEffect(() => {
     if (!rendering) return;
     const t = setInterval(async () => {
@@ -67,6 +90,62 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
   if (!scenario) {
     return <div className="text-[var(--color-danger)]">Senaryo bulunamadı.</div>;
   }
+
+  const startEdit = () => {
+    setEditTitle(scenario.title);
+    setEditScenes(JSON.parse(JSON.stringify(scenario.scenes)) as Scene[]);
+    setIsEditing(true);
+  };
+
+  const cancelEdit = () => {
+    setIsEditing(false);
+    setEditTitle("");
+    setEditScenes([]);
+  };
+
+  const saveEdit = async () => {
+    setSaving(true);
+    try {
+      const updated = await api.scenarios.update(scenarioId, {
+        title: editTitle,
+        scenes: editScenes,
+      });
+      setScenario(updated);
+      setIsEditing(false);
+    } catch (e) {
+      alert("Kaydedilemedi: " + (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateScene = (idx: number, patch: Partial<Scene>) => {
+    setEditScenes((prev) => {
+      const next = [...prev];
+      next[idx] = { ...next[idx], ...patch };
+      return next;
+    });
+  };
+
+  const deleteScene = (idx: number) => {
+    setEditScenes((prev) => prev.filter((_, i) => i !== idx).map((s, i) => ({
+      ...s,
+      scene_id: i + 1,
+    })));
+  };
+
+  const addScene = () => {
+    setEditScenes((prev) => [
+      ...prev,
+      {
+        scene_id: prev.length + 1,
+        character: characters[0]?.name || "Aziz Yıldırım",
+        dialog: "",
+        emotion: "sakin",
+        duration_ms: 4000,
+      },
+    ]);
+  };
 
   const setStatus = async (status: "approved" | "rejected" | "draft") => {
     setUpdating(true);
@@ -95,7 +174,7 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
       <header className="mb-6">
         <div className="flex items-center gap-2 flex-wrap mb-2">
           <Badge tone={scenario.status}>{scenario.status}</Badge>
-          <Badge>{TEMPLATES[scenario.template] || scenario.template}</Badge>
+          <Badge>{TEMPLATE_LABELS[scenario.template] || scenario.template}</Badge>
           <span className="text-xs text-[var(--color-text-muted)]">{scenario.duration_seconds}s</span>
           {scenario.model && (
             <span className="text-xs text-[var(--color-text-muted)]">• {scenario.model}</span>
@@ -104,7 +183,16 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
             <span className="text-xs text-[var(--color-text-muted)]">• mizah {scenario.humor_level}/10</span>
           )}
         </div>
-        <h1 className="text-3xl font-bold leading-tight mb-1">{scenario.title}</h1>
+        {isEditing ? (
+          <input
+            type="text"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            className="text-3xl font-bold leading-tight mb-1 bg-transparent border-b-2 border-[var(--color-accent)] focus:outline-none w-full"
+          />
+        ) : (
+          <h1 className="text-3xl font-bold leading-tight mb-1">{scenario.title}</h1>
+        )}
         <p className="text-sm text-[var(--color-text-muted)]">
           Haber: <Link href={`/news`} className="text-[var(--color-accent)] hover:underline">{scenario.news_title}</Link>
         </p>
@@ -113,34 +201,62 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Sol: Sahne listesi */}
         <div className="lg:col-span-2 space-y-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-2 flex items-center gap-2">
-            <MessageSquare className="w-4 h-4" /> Sahneler ({scenario.scenes.length})
-          </h2>
-          {scenario.scenes.map((sc) => (
-            <div key={sc.scene_id} className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="w-8 h-8 rounded-full bg-[var(--color-accent)]/15 text-[var(--color-accent)] flex items-center justify-center text-sm font-bold">
-                  {sc.scene_id}
-                </div>
-                <div className="flex-1">
-                  <div className="font-bold text-sm">{sc.character}</div>
-                  <div className="text-xs text-[var(--color-text-muted)]">
-                    {sc.emotion} • {sc.duration_ms}ms
-                  </div>
-                </div>
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--color-text-muted)] flex items-center gap-2">
+              <MessageSquare className="w-4 h-4" /> Sahneler ({isEditing ? editScenes.length : scenario.scenes.length})
+            </h2>
+            {!isEditing ? (
+              <button
+                onClick={startEdit}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent)]/10"
+              >
+                <Pencil className="w-3.5 h-3.5" /> Düzenle
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={cancelEdit}
+                  disabled={saving}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--color-text-muted)] hover:bg-[var(--color-surface-2)]"
+                >
+                  <XCircle className="w-3.5 h-3.5" /> İptal
+                </button>
+                <button
+                  onClick={saveEdit}
+                  disabled={saving}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--color-success)] hover:opacity-90 text-white disabled:opacity-50"
+                >
+                  <Save className={saving ? "w-3.5 h-3.5 spin" : "w-3.5 h-3.5"} /> {saving ? "Kaydediliyor..." : "Kaydet"}
+                </button>
               </div>
-              <div className="pl-11">
-                <p className="text-[15px] italic mb-1">"{sc.dialog}"</p>
-                {sc.visual_note && (
-                  <p className="text-xs text-[var(--color-text-muted)] mt-2">
-                    <span className="font-semibold">Görsel:</span> {sc.visual_note}
-                  </p>
-                )}
-              </div>
-            </div>
-          ))}
+            )}
+          </div>
 
-          {(scenario.caption || scenario.hashtags) && (
+          {(isEditing ? editScenes : scenario.scenes).map((sc, idx) =>
+            isEditing ? (
+              <SceneEditCard
+                key={idx}
+                idx={idx}
+                scene={sc}
+                characters={characters}
+                onChange={(patch) => updateScene(idx, patch)}
+                onDelete={() => deleteScene(idx)}
+              />
+            ) : (
+              <SceneViewCard key={sc.scene_id} scene={sc} />
+            )
+          )}
+
+          {isEditing && (
+            <button
+              onClick={addScene}
+              className="w-full flex items-center justify-center gap-2 py-4 rounded-xl border-2 border-dashed border-[var(--color-border)] hover:border-[var(--color-accent)] text-[var(--color-text-muted)] hover:text-[var(--color-accent)] text-sm font-semibold"
+            >
+              <Plus className="w-4 h-4" /> Sahne ekle
+            </button>
+          )}
+
+          {(scenario.caption || scenario.hashtags) && !isEditing && (
             <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] mt-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-2">
                 Sosyal Medya
@@ -159,9 +275,8 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
           )}
         </div>
 
-        {/* Sağ: Aksiyonlar + Video */}
+        {/* Sağ: Aksiyon + Video */}
         <div className="space-y-4">
-          {/* Aksiyonlar */}
           <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] space-y-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-2">
               Aksiyon
@@ -170,14 +285,14 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               <>
                 <button
                   onClick={() => setStatus("approved")}
-                  disabled={updating}
+                  disabled={updating || isEditing}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-success)] hover:opacity-90 text-white font-semibold text-sm disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" /> Onayla
                 </button>
                 <button
                   onClick={() => setStatus("rejected")}
-                  disabled={updating}
+                  disabled={updating || isEditing}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-danger)]/15 hover:bg-[var(--color-danger)]/25 border border-[var(--color-danger)]/30 text-[var(--color-danger)] font-semibold text-sm disabled:opacity-50"
                 >
                   <X className="w-4 h-4" /> Reddet
@@ -187,8 +302,8 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
             {scenario.status === "rejected" && (
               <button
                 onClick={() => setStatus("draft")}
-                disabled={updating}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-surface-2)] hover:bg-[var(--color-border)] text-sm"
+                disabled={updating || isEditing}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-surface-2)] hover:bg-[var(--color-border)] text-sm disabled:opacity-50"
               >
                 <RefreshCcw className="w-4 h-4" /> Taslağa al
               </button>
@@ -196,16 +311,20 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
             {(scenario.status === "approved" || scenario.status === "produced") && (
               <button
                 onClick={triggerRender}
-                disabled={rendering}
+                disabled={rendering || isEditing}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black font-semibold text-sm disabled:opacity-50"
               >
                 <Film className={rendering ? "w-4 h-4 spin" : "w-4 h-4"} />
                 {rendering ? "Render ediliyor..." : scenario.has_video ? "Yeniden render et" : "Render et"}
               </button>
             )}
+            {isEditing && (
+              <div className="text-xs text-[var(--color-warning)] mt-2">
+                Düzenleme modunda. Kaydet ya da iptal et.
+              </div>
+            )}
           </div>
 
-          {/* Video */}
           <div className="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] overflow-hidden">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] p-4 pb-2">
               Video
@@ -225,7 +344,7 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
                 {rendering ? (
                   <>
                     <div className="font-medium mb-1">Render ediliyor...</div>
-                    <div className="text-xs text-center">Genelde 35-60sn sürer, video hazır olunca burada görünür</div>
+                    <div className="text-xs text-center">~35-60sn, hazır olunca burada</div>
                   </>
                 ) : (
                   <>
@@ -236,6 +355,122 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               </div>
             )}
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- Read-only sahne kartı ---
+function SceneViewCard({ scene }: { scene: Scene }) {
+  return (
+    <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+      <div className="flex items-center gap-3 mb-2">
+        <div className="w-8 h-8 rounded-full bg-[var(--color-accent)]/15 text-[var(--color-accent)] flex items-center justify-center text-sm font-bold">
+          {scene.scene_id}
+        </div>
+        <div className="flex-1">
+          <div className="font-bold text-sm">{scene.character}</div>
+          <div className="text-xs text-[var(--color-text-muted)]">
+            {scene.emotion}
+            {scene.gesture ? ` • ${scene.gesture}` : ""} • {scene.duration_ms}ms
+          </div>
+        </div>
+      </div>
+      <div className="pl-11">
+        <p className="text-[15px] italic mb-1">"{scene.dialog}"</p>
+        {scene.visual_note && (
+          <p className="text-xs text-[var(--color-text-muted)] mt-2">
+            <span className="font-semibold">Görsel:</span> {scene.visual_note}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// --- Editable sahne kartı ---
+function SceneEditCard({
+  idx,
+  scene,
+  characters,
+  onChange,
+  onDelete,
+}: {
+  idx: number;
+  scene: Scene;
+  characters: Character[];
+  onChange: (patch: Partial<Scene>) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="p-4 rounded-xl bg-[var(--color-surface)] border-2 border-[var(--color-accent)]/30">
+      <div className="flex items-center gap-3 mb-3">
+        <div className="w-8 h-8 rounded-full bg-[var(--color-accent)]/15 text-[var(--color-accent)] flex items-center justify-center text-sm font-bold">
+          {idx + 1}
+        </div>
+        <select
+          value={scene.character}
+          onChange={(e) => onChange({ character: e.target.value })}
+          className="flex-1 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm font-bold focus:border-[var(--color-accent)] focus:outline-none"
+        >
+          {characters.map((c) => (
+            <option key={c.id} value={c.name}>
+              {c.name} {c.club ? `(${c.club})` : ""}
+            </option>
+          ))}
+        </select>
+        <button
+          onClick={onDelete}
+          className="p-1.5 rounded-lg text-[var(--color-danger)] hover:bg-[var(--color-danger)]/15"
+          title="Sahneyi sil"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </div>
+
+      <textarea
+        value={scene.dialog}
+        onChange={(e) => onChange({ dialog: e.target.value })}
+        rows={2}
+        placeholder="Karakterin repliği..."
+        className="w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm italic focus:border-[var(--color-accent)] focus:outline-none mb-3"
+      />
+
+      <div className="grid grid-cols-3 gap-2">
+        <select
+          value={scene.emotion || ""}
+          onChange={(e) => onChange({ emotion: e.target.value || undefined })}
+          className="bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-2 py-1.5 text-xs focus:border-[var(--color-accent)] focus:outline-none"
+        >
+          <option value="">— duygu —</option>
+          {EMOTIONS.map((e) => (
+            <option key={e} value={e}>{e}</option>
+          ))}
+        </select>
+
+        <select
+          value={scene.gesture || ""}
+          onChange={(e) => onChange({ gesture: e.target.value || undefined })}
+          className="bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-2 py-1.5 text-xs focus:border-[var(--color-accent)] focus:outline-none"
+        >
+          <option value="">— jest —</option>
+          {GESTURES.map((g) => (
+            <option key={g} value={g}>{g}</option>
+          ))}
+        </select>
+
+        <div className="flex items-center gap-1">
+          <input
+            type="number"
+            min={1000}
+            max={10000}
+            step={500}
+            value={scene.duration_ms}
+            onChange={(e) => onChange({ duration_ms: parseInt(e.target.value, 10) || 4000 })}
+            className="w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-2 py-1.5 text-xs focus:border-[var(--color-accent)] focus:outline-none"
+          />
+          <span className="text-xs text-[var(--color-text-muted)]">ms</span>
         </div>
       </div>
     </div>

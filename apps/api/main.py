@@ -33,7 +33,7 @@ from sqlalchemy import and_, desc, func, or_, select
 from apps.ingestion.runner import run_ingestion
 from apps.scenario.generator import generate_scenario
 from apps.video.renderer import render_scenario
-from shared.config import DATA_DIR
+from shared.config import DATA_DIR, settings
 from shared.db.base import session_scope
 from shared.db.models import (
     Character,
@@ -165,8 +165,32 @@ class GenerateRequest(BaseModel):
     ] | None = None
 
 
+class SceneInput(BaseModel):
+    scene_id: int
+    character: str
+    dialog: str
+    visual_note: str | None = None
+    duration_ms: int = 4000
+    emotion: str | None = None
+    gesture: str | None = None
+
+
 class ScenarioUpdateRequest(BaseModel):
-    status: Literal["draft", "approved", "rejected", "produced"]
+    """Senaryo update — alanlar opsiyonel, sadece gönderilenler güncellenir."""
+    status: Literal["draft", "approved", "rejected", "produced"] | None = None
+    title: str | None = None
+    scenes: list[SceneInput] | None = None
+    duration_seconds: int | None = None
+
+
+class ScenarioCreateRequest(BaseModel):
+    """Manuel boş senaryo oluştur (UI'dan)."""
+    news_id: int
+    template: Literal[
+        "breaking_news", "kulup_toplantisi", "ic_ses", "taraftar_reaksiyon", "part_serisi"
+    ] = "taraftar_reaksiyon"
+    title: str | None = None
+    scenes: list[SceneInput] = Field(default_factory=list)
 
 
 class ClubOut(BaseModel):
@@ -350,13 +374,65 @@ def patch_scenario(scenario_id: int, req: ScenarioUpdateRequest) -> ScenarioOut:
         sc = s.get(Scenario, scenario_id)
         if not sc:
             raise HTTPException(404, "Senaryo bulunamadı")
-        try:
-            sc.status = ScenarioStatus(req.status)
-        except ValueError:
-            raise HTTPException(400, f"Geçersiz status: {req.status}")
+
+        if req.status is not None:
+            try:
+                sc.status = ScenarioStatus(req.status)
+            except ValueError:
+                raise HTTPException(400, f"Geçersiz status: {req.status}")
+
+        if req.title is not None:
+            sc.title = req.title
+
+        if req.scenes is not None:
+            # SceneInput modelinden dict listesine dönüştür, mevcut alanları koru
+            new_scenes = []
+            for sin in req.scenes:
+                scene_dict = sin.model_dump(exclude_none=True)
+                # Mevcut sahnede audio_url ve audio_amplitudes varsa koru (dialog değişmediyse)
+                old_scene = next((s for s in (sc.scenes or []) if s.get("scene_id") == sin.scene_id), None)
+                if old_scene and old_scene.get("dialog") == sin.dialog:
+                    for preserve in ("audio_url", "audio_duration_ms", "audio_amplitudes", "word_boundaries"):
+                        if preserve in old_scene:
+                            scene_dict[preserve] = old_scene[preserve]
+                new_scenes.append(scene_dict)
+            sc.scenes = new_scenes
+            # JSON list mutation tetikle (SQLAlchemy)
+            from sqlalchemy.orm.attributes import flag_modified
+            flag_modified(sc, "scenes")
+
+        if req.duration_seconds is not None:
+            sc.duration_seconds = req.duration_seconds
+
         s.flush()
         video = _video_path_for(sc.id)
         return ScenarioOut.from_orm(sc, video_path=video)
+
+
+@app.post("/api/scenarios")
+def create_scenario_manual(req: ScenarioCreateRequest) -> ScenarioOut:
+    """Boş veya başlangıç sahneleri olan manuel senaryo oluştur."""
+    with session_scope() as s:
+        news = s.get(News, req.news_id)
+        if not news:
+            raise HTTPException(404, "Haber bulunamadı")
+
+        scenes = [sin.model_dump(exclude_none=True) for sin in req.scenes]
+        total_ms = sum(sc.get("duration_ms", 4000) for sc in scenes) or 15000
+
+        sc = Scenario(
+            news_id=req.news_id,
+            template=ScenarioTemplate(req.template),
+            title=req.title or f"Manuel - {news.title[:60]}",
+            duration_seconds=total_ms // 1000,
+            scenes=scenes,
+            status=ScenarioStatus.DRAFT,
+            model="manual",
+            humor_level=settings.humor_level,
+        )
+        s.add(sc)
+        s.flush()
+        return ScenarioOut.from_orm(sc)
 
 
 @app.post("/api/scenarios/{scenario_id}/render")

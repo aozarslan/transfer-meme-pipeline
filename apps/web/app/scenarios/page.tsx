@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Film, Eye } from "lucide-react";
+import { Film, Eye, Plus } from "lucide-react";
 import { api, type ScenarioItem } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 
@@ -44,17 +44,25 @@ export default function ScenariosPage() {
           <h1 className="text-3xl font-bold mb-1">Senaryolar</h1>
           <p className="text-[var(--color-text-muted)]">{items.length} senaryo • onayla, reddet, render et</p>
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-4 py-2.5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] text-sm"
-        >
-          <option value="">Tümü</option>
-          <option value="draft">Taslak</option>
-          <option value="approved">Onaylı</option>
-          <option value="rejected">Reddedilmiş</option>
-          <option value="produced">Üretildi</option>
-        </select>
+        <div className="flex items-center gap-2">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-4 py-2.5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] text-sm"
+          >
+            <option value="">Tümü</option>
+            <option value="draft">Taslak</option>
+            <option value="approved">Onaylı</option>
+            <option value="rejected">Reddedilmiş</option>
+            <option value="produced">Üretildi</option>
+          </select>
+          <Link
+            href="/scenarios/new"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black font-semibold text-sm"
+          >
+            <Plus className="w-4 h-4" /> Yeni
+          </Link>
+        </div>
       </header>
 
       {loading ? (
