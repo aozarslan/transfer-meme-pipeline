@@ -36,6 +36,17 @@ export type NewsItem = {
   status: string;
   fetched_at: string;
   detected_clubs?: string[];
+  is_transfer?: boolean;
+  viral_score?: number;
+  summary?: string;
+};
+
+export type RenderQueueStatus = {
+  running: boolean;
+  total: number;
+  completed: number;
+  current_id: number | null;
+  errors: { id: number; error: string }[];
 };
 
 export type Scene = {
@@ -107,16 +118,30 @@ export const api = {
   stats: () => request<Stats>("/stats"),
 
   news: {
-    list: (params?: { status?: string; search?: string; limit?: number; offset?: number }) => {
+    list: (params?: {
+      status?: string; search?: string;
+      sort?: "recent" | "score"; only_transfers?: boolean;
+      limit?: number; offset?: number;
+    }) => {
       const q = new URLSearchParams();
       if (params?.status) q.set("status", params.status);
       if (params?.search) q.set("search", params.search);
+      if (params?.sort) q.set("sort", params.sort);
+      if (params?.only_transfers) q.set("only_transfers", "true");
       if (params?.limit) q.set("limit", String(params.limit));
       if (params?.offset) q.set("offset", String(params.offset));
       return request<{ total: number; items: NewsItem[] }>(`/news?${q}`);
     },
     get: (id: number) => request<NewsItem>(`/news/${id}`),
     ingest: () => request<{ status: string }>(`/news/ingest`, { method: "POST" }),
+    score: (id: number) => request<NewsItem>(`/news/${id}/score`, { method: "POST" }),
+    scoreAll: (limit = 20) =>
+      request<{ status: string; limit: number }>(`/news/score-all?limit=${limit}`, { method: "POST" }),
+  },
+
+  renderQueue: {
+    start: () => request<{ status: string; total?: number }>(`/render-queue`, { method: "POST" }),
+    status: () => request<RenderQueueStatus>(`/render-queue/status`),
   },
 
   scenarios: {

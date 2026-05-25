@@ -32,6 +32,7 @@ from sqlalchemy import and_, desc, func, or_, select
 
 from apps.ingestion.runner import run_ingestion
 from apps.scenario.generator import generate_scenario
+from apps.scenario.scorer import score_news_and_save
 from apps.video.renderer import render_scenario
 from shared.config import DATA_DIR, settings
 from shared.db.base import session_scope
@@ -88,6 +89,9 @@ class NewsOut(BaseModel):
     status: str
     fetched_at: str
     detected_clubs: list[str] | None = None
+    is_transfer: bool | None = None
+    viral_score: float | None = None
+    summary: str | None = None
 
     @classmethod
     def from_orm(cls, n: News) -> "NewsOut":
@@ -100,6 +104,9 @@ class NewsOut(BaseModel):
             status=n.status.value,
             fetched_at=n.fetched_at.isoformat() if n.fetched_at else "",
             detected_clubs=n.detected_clubs,
+            is_transfer=n.is_transfer,
+            viral_score=n.viral_score,
+            summary=n.summary,
         )
 
 
@@ -258,6 +265,8 @@ def list_news(
     status: str | None = None,
     search: str | None = None,
     club: str | None = None,
+    sort: Literal["recent", "score"] = "recent",
+    only_transfers: bool = False,
     limit: int = Query(50, le=200),
     offset: int = 0,
 ) -> dict:
@@ -272,11 +281,18 @@ def list_news(
             query = query.where(News.title.contains(search))
         if club:
             query = query.where(News.title.contains(club))
+        if only_transfers:
+            query = query.where(News.is_transfer.is_(True))
 
         total = s.scalar(select(func.count()).select_from(query.subquery()))
-        rows = s.scalars(
-            query.order_by(desc(News.fetched_at)).limit(limit).offset(offset)
-        ).all()
+
+        if sort == "score":
+            # viral_score null olanları sona at
+            order = (News.viral_score.is_(None), desc(News.viral_score), desc(News.fetched_at))
+        else:
+            order = (desc(News.fetched_at),)
+
+        rows = s.scalars(query.order_by(*order).limit(limit).offset(offset)).all()
         return {
             "total": total,
             "items": [NewsOut.from_orm(n) for n in rows],
@@ -297,6 +313,43 @@ def trigger_ingest(background: BackgroundTasks) -> dict:
     """Aktif kaynakları çekmeyi tetikle. Async döner, log'a yazar."""
     background.add_task(run_ingestion)
     return {"status": "started", "message": "İngestion arka planda başladı"}
+
+
+@app.post("/api/news/{news_id}/score")
+def score_single_news(news_id: int) -> NewsOut:
+    """Tek haberi LLM ile puanla."""
+    with session_scope() as s:
+        n = s.get(News, news_id)
+        if not n:
+            raise HTTPException(404, "Haber bulunamadı")
+        try:
+            scored = score_news_and_save(n, s)
+        except Exception as exc:
+            raise HTTPException(500, f"Skor hesaplanamadı: {exc}")
+        return NewsOut.from_orm(scored)
+
+
+@app.post("/api/news/score-all")
+def score_all_pending(background: BackgroundTasks, limit: int = Query(20, le=100)) -> dict:
+    """Skorsuz haberleri arka planda puanla. limit ile sınırla — maliyet kontrolü."""
+
+    def _run() -> None:
+        with session_scope() as s:
+            pending = s.scalars(
+                select(News)
+                .where(News.viral_score.is_(None))
+                .order_by(desc(News.fetched_at))
+                .limit(limit)
+            ).all()
+            log.info(f"[bold]Skorlanacak haber:[/] {len(pending)}")
+            for n in pending:
+                try:
+                    score_news_and_save(n, s)
+                except Exception as exc:
+                    log.warning(f"Skor başarısız (id={n.id}): {exc}")
+
+    background.add_task(_run)
+    return {"status": "started", "limit": limit}
 
 
 # ============ Scenarios ============
@@ -465,6 +518,66 @@ def get_video(scenario_id: int):
         filename=video.name,
         headers={"Accept-Ranges": "bytes"},
     )
+
+
+# ============ Render Queue (toplu render) ============
+
+# Global queue state (in-memory; restart ile sıfırlanır)
+RENDER_QUEUE_STATE: dict = {
+    "running": False,
+    "total": 0,
+    "completed": 0,
+    "current_id": None,
+    "errors": [],
+}
+
+
+@app.post("/api/render-queue")
+def trigger_render_queue(background: BackgroundTasks) -> dict:
+    """Tüm onaylı (status=approved) senaryoları sırayla render et."""
+    if RENDER_QUEUE_STATE["running"]:
+        return {"status": "already_running", **RENDER_QUEUE_STATE}
+
+    with session_scope() as s:
+        approved = s.scalars(
+            select(Scenario.id).where(Scenario.status == ScenarioStatus.APPROVED)
+        ).all()
+        ids = list(approved)
+
+    if not ids:
+        return {"status": "empty", "message": "Onaylı senaryo yok"}
+
+    RENDER_QUEUE_STATE.update({
+        "running": True,
+        "total": len(ids),
+        "completed": 0,
+        "current_id": None,
+        "errors": [],
+    })
+
+    def _run() -> None:
+        for sid in ids:
+            RENDER_QUEUE_STATE["current_id"] = sid
+            try:
+                with session_scope() as ss:
+                    sc = ss.get(Scenario, sid)
+                    if sc:
+                        render_scenario(sc, ss)
+                RENDER_QUEUE_STATE["completed"] += 1
+            except Exception as exc:
+                RENDER_QUEUE_STATE["errors"].append({"id": sid, "error": str(exc)[:200]})
+                log.exception(f"Queue render başarısız: {sid}")
+        RENDER_QUEUE_STATE["running"] = False
+        RENDER_QUEUE_STATE["current_id"] = None
+        log.info(f"[bold green]Render queue tamam[/] {RENDER_QUEUE_STATE['completed']}/{len(ids)}")
+
+    background.add_task(_run)
+    return {"status": "started", "total": len(ids)}
+
+
+@app.get("/api/render-queue/status")
+def render_queue_status() -> dict:
+    return RENDER_QUEUE_STATE
 
 
 # ============ Clubs & Characters ============

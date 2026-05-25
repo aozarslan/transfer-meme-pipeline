@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Film, Eye, Plus } from "lucide-react";
-import { api, type ScenarioItem } from "@/lib/api";
+import { Film, Eye, Plus, Zap, CheckCircle2 } from "lucide-react";
+import { api, type ScenarioItem, type RenderQueueStatus } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 
 const TEMPLATES: Record<string, string> = {
@@ -18,6 +18,7 @@ export default function ScenariosPage() {
   const [items, setItems] = useState<ScenarioItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [queue, setQueue] = useState<RenderQueueStatus | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -32,10 +33,43 @@ export default function ScenariosPage() {
     }
   };
 
+  const loadQueue = async () => {
+    try {
+      setQueue(await api.renderQueue.status());
+    } catch {/* ignore */}
+  };
+
   useEffect(() => {
     load();
+    loadQueue();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
+
+  // Queue polling
+  useEffect(() => {
+    if (!queue?.running) return;
+    const t = setInterval(async () => {
+      const fresh = await api.renderQueue.status();
+      setQueue(fresh);
+      if (!fresh.running) {
+        clearInterval(t);
+        load();
+      }
+    }, 4000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue?.running]);
+
+  const startQueue = async () => {
+    const r = await api.renderQueue.start();
+    if (r.status === "empty") {
+      alert("Onaylı senaryo yok");
+      return;
+    }
+    setTimeout(loadQueue, 500);
+  };
+
+  const approvedCount = items.filter((s) => s.status === "approved").length;
 
   return (
     <div>
@@ -45,6 +79,14 @@ export default function ScenariosPage() {
           <p className="text-[var(--color-text-muted)]">{items.length} senaryo • onayla, reddet, render et</p>
         </div>
         <div className="flex items-center gap-2">
+          {approvedCount > 0 && !queue?.running && (
+            <button
+              onClick={startQueue}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-success)]/15 hover:bg-[var(--color-success)]/25 border border-[var(--color-success)]/30 text-[var(--color-success)] font-semibold text-sm"
+            >
+              <Zap className="w-4 h-4" /> {approvedCount} onaylıyı render et
+            </button>
+          )}
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -64,6 +106,35 @@ export default function ScenariosPage() {
           </Link>
         </div>
       </header>
+
+      {queue?.running && (
+        <div className="mb-6 p-4 rounded-xl bg-[var(--color-accent)]/10 border border-[var(--color-accent)]/30">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2 font-semibold text-[var(--color-accent)]">
+              <Zap className="w-4 h-4 spin" />
+              Render kuyruğu çalışıyor
+            </div>
+            <span className="text-sm text-[var(--color-text-muted)]">
+              {queue.completed} / {queue.total}
+              {queue.current_id !== null && ` • şu an #${queue.current_id}`}
+            </span>
+          </div>
+          <div className="w-full bg-[var(--color-surface-2)] rounded-full h-1.5 overflow-hidden">
+            <div
+              className="h-full bg-[var(--color-accent)] transition-all"
+              style={{ width: `${(queue.completed / queue.total) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {queue && !queue.running && queue.total > 0 && queue.completed === queue.total && (
+        <div className="mb-6 p-4 rounded-xl bg-[var(--color-success)]/10 border border-[var(--color-success)]/30 flex items-center gap-2 text-[var(--color-success)] text-sm font-semibold">
+          <CheckCircle2 className="w-4 h-4" />
+          {queue.completed} senaryo render edildi
+          {queue.errors.length > 0 && <span className="text-[var(--color-danger)]">• {queue.errors.length} hata</span>}
+        </div>
+      )}
 
       {loading ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
