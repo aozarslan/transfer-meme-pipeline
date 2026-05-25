@@ -71,7 +71,7 @@ const PartSerisiScene: React.FC<{ scene: Scene; accent: string; isLast: boolean 
         marginBottom: 40,
       }}>
         <div style={{ width: 540, height: 540 }}>
-          <CharacterAvatar name={scene.character} emotion={scene.emotion} talking />
+          <CharacterAvatar name={scene.character} emotion={scene.emotion} talking wordBoundaries={scene.word_boundaries} />
         </div>
       </div>
 

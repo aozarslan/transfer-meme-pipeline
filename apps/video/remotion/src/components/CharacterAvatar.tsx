@@ -4,6 +4,7 @@ import {
   DEFAULT_FEATURES,
   type CharacterFeatures,
 } from "../data/characterFeatures";
+import type { WordBoundary } from "../types";
 
 /**
  * Programatik SVG karakter avatarı.
@@ -20,6 +21,8 @@ export interface CharacterAvatarProps {
   emotion?: string;
   /** Konuşma animasyonu aktif olsun mu (yoksa kapalı ağız) */
   talking?: boolean;
+  /** Kelime sınırları (varsa ağız hareketi bunlara göre senkron). */
+  wordBoundaries?: WordBoundary[];
 }
 
 const SIZE = 540;
@@ -28,10 +31,12 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
   name,
   emotion = "sakin",
   talking = true,
+  wordBoundaries,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const features = CHARACTER_FEATURES[name] || DEFAULT_FEATURES;
+  const currentMs = (frame / fps) * 1000;
 
   // --- Animasyonlar ---
   // Head bob (yumuşak sinüs)
@@ -51,9 +56,32 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
   const blinkCycle = frame % 75;
   const eyeOpenness = blinkCycle < 3 ? 0.15 : 1.0;
 
-  // Mouth animation (open/close her 4 frame — yaklaşık 7.5Hz konuşma)
-  const mouthCycle = frame % 8;
-  const mouthOpenness = talking ? (mouthCycle < 4 ? 0.7 : 0.3) : 0.2;
+  // Mouth animation — word boundary varsa lip-sync, yoksa generic loop
+  let mouthOpenness: number;
+  if (!talking) {
+    mouthOpenness = 0.2;
+  } else if (wordBoundaries && wordBoundaries.length > 0) {
+    // Aktif kelimeyi bul
+    const activeWord = wordBoundaries.find(
+      (wb) => currentMs >= wb.start_ms && currentMs < wb.start_ms + wb.duration_ms
+    );
+    if (activeWord) {
+      // Kelime içinde — ağız hareketi (vokaller arası daha açık-kapalı varyans)
+      const wordProgress = (currentMs - activeWord.start_ms) / activeWord.duration_ms;
+      // Kelime başında ve sonunda hafif daha kapalı, ortada daha açık (vowel peak)
+      const peak = Math.sin(wordProgress * Math.PI);
+      // Ek olarak hızlı dalgalanma (heceleri taklit)
+      const wobble = 0.15 * Math.sin(frame * 0.8);
+      mouthOpenness = 0.3 + peak * 0.55 + wobble;
+    } else {
+      // Kelimeler arası — kapalı ağız
+      mouthOpenness = 0.18;
+    }
+  } else {
+    // Fallback: generic 8-frame loop (eski davranış)
+    const mouthCycle = frame % 8;
+    mouthOpenness = mouthCycle < 4 ? 0.7 : 0.3;
+  }
 
   // Eyebrow position (emotion)
   const browLift = (

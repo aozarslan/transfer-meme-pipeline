@@ -65,7 +65,7 @@ const BreakingNewsScene: React.FC<{ scene: Scene; accent: string }> = ({ scene, 
         marginTop: 120, marginBottom: 60,
       }}>
         <div style={{ width: 600, height: 600 }}>
-          <CharacterAvatar name={scene.character} emotion={scene.emotion} talking />
+          <CharacterAvatar name={scene.character} emotion={scene.emotion} talking wordBoundaries={scene.word_boundaries} />
         </div>
       </div>
 

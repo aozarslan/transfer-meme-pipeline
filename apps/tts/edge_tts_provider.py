@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import edge_tts
@@ -23,10 +24,19 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @dataclass
+class WordBoundary:
+    """Kelimenin başlangıç ve süresi (ms)."""
+    start_ms: int
+    duration_ms: int
+    text: str
+
+
+@dataclass
 class TTSResult:
     output_path: Path
     duration_estimate_ms: int
     cached: bool
+    word_boundaries: list[WordBoundary] = field(default_factory=list)
 
 
 def _cache_key(text: str, profile: VoiceProfile) -> str:
@@ -35,7 +45,11 @@ def _cache_key(text: str, profile: VoiceProfile) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
-async def _generate_async(text: str, profile: VoiceProfile, output_path: Path) -> None:
+async def _generate_async(
+    text: str, profile: VoiceProfile, output_path: Path
+) -> None:
+    """Sadece audio üret. WordBoundary edge-tts 7.x'te artık dönmüyor —
+    kelime zamanlamalarını metin+gerçek süreden tahmin ediyoruz (estimate_word_boundaries)."""
     communicate = edge_tts.Communicate(
         text=text,
         voice=profile.voice,
@@ -43,7 +57,48 @@ async def _generate_async(text: str, profile: VoiceProfile, output_path: Path) -
         pitch=profile.pitch,
         volume=profile.volume,
     )
-    await communicate.save(str(output_path))
+    with output_path.open("wb") as f:
+        async for chunk in communicate.stream():
+            if chunk.get("type") == "audio":
+                f.write(chunk["data"])
+
+
+def estimate_word_boundaries(text: str, total_duration_ms: int) -> list[WordBoundary]:
+    """Kelime sınırlarını karaktere oransal olarak tahmin et.
+
+    Mantık: konuşma hızı karaktere yakın orantılı. Kelimeler arası ortalama bir
+    karakter boyutu kadar boşluk (pause) varsayılır. Punctuation noktada
+    küçük pause eklenir.
+    """
+    import re
+    words = re.findall(r"\S+", text)
+    if not words:
+        return []
+
+    def punctuation_bonus(word: str) -> float:
+        if word.endswith((",", ";")):
+            return 1.5
+        if word.endswith((".", "!", "?", ":")):
+            return 2.0
+        return 1.0
+
+    char_units = sum(len(w) + punctuation_bonus(w) for w in words)
+    ms_per_unit = total_duration_ms / max(char_units, 1)
+
+    boundaries: list[WordBoundary] = []
+    pos_ms = 0
+    for word in words:
+        speak_units = len(word)
+        pause_units = punctuation_bonus(word)
+        speak_ms = int(speak_units * ms_per_unit)
+        pause_ms = int(pause_units * ms_per_unit)
+        boundaries.append(WordBoundary(
+            start_ms=pos_ms,
+            duration_ms=speak_ms,
+            text=word,
+        ))
+        pos_ms += speak_ms + pause_ms
+    return boundaries
 
 
 def synthesize(
@@ -61,7 +116,12 @@ def synthesize(
     output = CACHE_DIR / f"{key}.mp3"
 
     if output.exists() and not force:
-        return TTSResult(output_path=output, duration_estimate_ms=_estimate_ms(text), cached=True)
+        return TTSResult(
+            output_path=output,
+            duration_estimate_ms=_estimate_ms(text),
+            cached=True,
+            word_boundaries=[],  # caller hesaplayacak
+        )
 
     log.info(
         f"[cyan]TTS[/] {character_name or '?'} "
@@ -69,7 +129,12 @@ def synthesize(
         f"{text[:60]!r}…"
     )
     asyncio.run(_generate_async(text, profile, output))
-    return TTSResult(output_path=output, duration_estimate_ms=_estimate_ms(text), cached=False)
+    return TTSResult(
+        output_path=output,
+        duration_estimate_ms=_estimate_ms(text),
+        cached=False,
+        word_boundaries=[],
+    )
 
 
 def _estimate_ms(text: str) -> int:

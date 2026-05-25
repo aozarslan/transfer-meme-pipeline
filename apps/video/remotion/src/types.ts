@@ -3,6 +3,12 @@
  * tablosundaki `scenes` JSON alanıyla uyumlu olmalı.
  */
 
+export type WordBoundary = {
+  start_ms: number;
+  duration_ms: number;
+  text: string;
+};
+
 export type Scene = {
   scene_id: number;
   character: string;
@@ -13,6 +19,8 @@ export type Scene = {
   /** Public folder altında ses dosyası yolu (örn. "audio/abc123.mp3") */
   audio_url?: string;
   audio_duration_ms?: number;
+  /** Kelime sınırları (lip-sync mouth animation için) */
+  word_boundaries?: WordBoundary[];
 };
 
 export type ScenarioProps = {

@@ -70,6 +70,7 @@ const ToplantiScene: React.FC<{
           accent={accent}
           fps={fps}
           frame={frame}
+          wordBoundaries={speakingLeft ? scene.word_boundaries : undefined}
         />
         <CharacterColumn
           name={characterRight}
@@ -78,6 +79,7 @@ const ToplantiScene: React.FC<{
           accent={accent}
           fps={fps}
           frame={frame}
+          wordBoundaries={!speakingLeft ? scene.word_boundaries : undefined}
         />
       </AbsoluteFill>
 
@@ -103,7 +105,8 @@ const ToplantiScene: React.FC<{
 const CharacterColumn: React.FC<{
   name: string; emotion?: string; active: boolean; accent: string;
   frame: number; fps: number;
-}> = ({ name, emotion, active, accent, frame, fps }) => {
+  wordBoundaries?: import("../types").WordBoundary[];
+}> = ({ name, emotion, active, accent, frame, fps, wordBoundaries }) => {
   const targetScale = active ? 1.0 : 0.78;
   const scale = spring({ frame, fps, config: { damping: 12, stiffness: 80 } }) * (targetScale - 0.78) + 0.78;
   const opacity = active ? 1 : 0.55;
@@ -124,7 +127,7 @@ const CharacterColumn: React.FC<{
         display: "flex", justifyContent: "center", alignItems: "center",
       }}>
         <div style={{ width: "85%", height: "85%" }}>
-          <CharacterAvatar name={name} emotion={emotion} talking={active} />
+          <CharacterAvatar name={name} emotion={emotion} talking={active} wordBoundaries={wordBoundaries} />
         </div>
       </div>
       <div style={{

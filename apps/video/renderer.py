@@ -15,7 +15,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from apps.scenario.matcher import match_clubs
-from apps.tts import synthesize
+from apps.tts import estimate_word_boundaries, synthesize
 from shared.db.models import Scenario, ScenarioTemplate
 from shared.utils.logging import get_logger
 
@@ -97,10 +97,14 @@ def _generate_scene_audio(scenes: list[dict], remotion_dir: Path) -> list[dict]:
         # Görsel süreyi konuşma süresine + 600ms buffer'a uydur
         visual_ms = max(actual_ms + 600, 2500)
 
+        # Kelime sınırlarını gerçek TTS süresinden tahmin et (lip-sync için)
+        word_boundaries = estimate_word_boundaries(dialog, actual_ms) if actual_ms else []
+
         enriched_scene = dict(scene)
         enriched_scene["audio_url"] = f"audio/{local_name}"
         enriched_scene["audio_duration_ms"] = actual_ms
         enriched_scene["duration_ms"] = visual_ms
+        enriched_scene["word_boundaries"] = [wb.__dict__ for wb in word_boundaries]
         enriched.append(enriched_scene)
 
     return enriched

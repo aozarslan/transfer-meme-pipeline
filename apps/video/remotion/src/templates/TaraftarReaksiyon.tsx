@@ -54,7 +54,7 @@ const TaraftarScene: React.FC<{ scene: Scene; accent: string }> = ({ scene, acce
           display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden",
         }}>
           <div style={{ width: 580, height: 580 }}>
-            <CharacterAvatar name={scene.character} emotion={scene.emotion} talking />
+            <CharacterAvatar name={scene.character} emotion={scene.emotion} talking wordBoundaries={scene.word_boundaries} />
           </div>
         </div>
         <div style={{
