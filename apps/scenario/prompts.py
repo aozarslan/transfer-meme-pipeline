@@ -51,6 +51,17 @@ TÜRKÇE KULLANIMI:
 - Karakterin sözcük dağarcığı (catchphrases) doğal şekilde repliklere serpilsin.
 - Replikler kısa olsun: 1-2 cümle. Konuşma dili, yazı dili değil.
 
+GÖRSEL ESTETİK (Hamid Sahari KARİKATÜR tarzı):
+- visual_note alanında her sahne için somut tarif yaz.
+- Karakterler abartılı yüz hatlarıyla çizilen karikatürler — büyük baş, ifadeli mimikler.
+- Arka fon SABİT: ilgili kulübün renklerinde dikey çubuklu (stripes-vertical) — bu \
+sana ayrıca verilecek.
+- visual_note'ta karakterin verilen "visual_features" özelliklerini referans al \
+(Aziz Yıldırım'ın gözlüğü, Fatih Terim'in saçı, vs.). Bu video üreticisi için \
+yönerge — kısa, somut, görsel.
+- Karakter sahneye nereden girer? (sol/sağ/altta belirir, zoom-in olur). \
+Yüz ifadesi nasıl? El kol hareketi var mı? Buna benzer somut detaylar.
+
 FORMAT (JSON ÇIKTI):
 - Yanıtın MUTLAKA geçerli JSON olacak. Başka metin, açıklama, markdown YOK.
 - Şema:
@@ -111,10 +122,28 @@ def build_system_prompt(template: ScenarioTemplate, humor_level: int) -> str:
 def _format_character(char: Character) -> str:
     catchphrases = ", ".join(f'"{c}"' for c in (char.catchphrases or []))
     club = char.club.name if char.club else "bağımsız"
+    lines = [
+        f"- {char.name} ({club} — {char.role or 'rol belirtilmemiş'})",
+        f"  Kişilik: {char.personality or '(boş)'}",
+        f"  Sık kullandığı sözler: {catchphrases or '(yok)'}",
+    ]
+    if char.visual_features:
+        lines.append(f"  Görsel: {char.visual_features.strip()}")
+    return "\n".join(lines)
+
+
+def _format_club_theme(club: Club) -> str:
+    primary = club.color_primary or "?"
+    secondary = club.color_secondary or "?"
+    pattern = club.background_pattern or "stripes-vertical"
+    music = club.music_theme or "(tanımlanmamış)"
+    style = (club.visual_style_notes or "").strip()
     return (
-        f"- {char.name} ({club} — {char.role or 'rol belirtilmemiş'})\n"
-        f"  Kişilik: {char.personality or '(boş)'}\n"
-        f"  Sık kullandığı sözler: {catchphrases or '(yok)'}"
+        f"- {club.name}\n"
+        f"  Renkler: {primary} (ana) / {secondary} (ikincil)\n"
+        f"  Arka fon deseni: {pattern}\n"
+        f"  Müzik teması: {music}\n"
+        f"  Görsel notlar: {style or '(yok)'}"
     )
 
 
@@ -125,6 +154,7 @@ def build_user_prompt(
     clubs: list[Club],
 ) -> str:
     cast_block = "\n\n".join(_format_character(c) for c in cast) if cast else "(kadro boş)"
+    theme_block = "\n\n".join(_format_club_theme(c) for c in clubs) if clubs else "(tema yok)"
     clubs_str = ", ".join(c.name for c in clubs) if clubs else "belirsiz"
 
     content_block = (news_content or "").strip()
@@ -137,10 +167,15 @@ BAŞLIK: {news_title}{content_block}
 
 İLGİLİ KULÜP(LER): {clubs_str}
 
+KULÜP GÖRSEL TEMASI (sahnelerde arka fon olarak kullanılacak):
+{theme_block}
+
 KULLANABİLECEĞİN KADRO:
 {cast_block}
 
 GÖREV:
 Bu haberden yukarıdaki şablona uygun bir senaryo yaz. Kadrodaki karakterlerden \
-seçim yap (hepsini kullanmak zorunda değilsin). JSON formatında dön.
+seçim yap (hepsini kullanmak zorunda değilsin). visual_note alanında her sahne \
+için karakterin yukarıdaki "Görsel" özelliklerini ve kulübün arka fon temasını \
+referans alarak somut tarif yaz. JSON formatında dön.
 """

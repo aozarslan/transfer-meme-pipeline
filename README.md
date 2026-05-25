@@ -35,11 +35,25 @@ NEWS INGESTION → SCENARIO (OpenAI) → İNSAN ONAYI → TTS + GÖRSEL → VİD
 
 Her kulüp haberini o kulübün ikonik figürleri seslendirir:
 - **Fenerbahçe:** Aziz Yıldırım, Ali Koç, Volkan Demirel, Alex de Souza
-- **Galatasaray:** Fatih Terim, Gheorghe Hagi, Hakan Şükür, Faruk Süren
-- **Beşiktaş:** Şenol Güneş, Sergen Yalçın, Pascal Nouma
-- **Trabzonspor:** Şota Arveladze, Burak Yılmaz, Ünal Karaman
+- **Galatasaray:** Fatih Terim, Gheorghe Hagi, Hakan Şükür, Mustafa Cengiz
+- **Beşiktaş:** Şenol Güneş, Sergen Yalçın, Pascal Nouma, Süleyman Seba
+- **Trabzonspor:** Şota Arveladze, Burak Yılmaz, Ahmet Suat Özyazıcı
 
 Detay: [docs/CHARACTERS.md](docs/CHARACTERS.md)
+
+## Görsel Kimlik
+
+**Hamid Sahari tarzı karikatür** estetiği — abartılı yüz hatları, canlı renkler,
+sade desenli arka fonlar. Her kulüp kendi renk paleti ve müzik temasıyla gelir:
+
+| Kulüp | Renkler | Arka Fon | Müzik Teması |
+|---|---|---|---|
+| Fenerbahçe | Sarı / Lacivert | Dikey çubuklu | 100. Yıl Marşı (melodic) |
+| Galatasaray | Sarı / Kırmızı | Dikey çubuklu | Cim Bom Bom |
+| Beşiktaş | Siyah / Beyaz | Dikey çubuklu | Çarşı Marşı |
+| Trabzonspor | Bordo / Mavi | Dikey çubuklu | Bordo-Mavi Marşı |
+
+Müzik konuşma anında -22 dB'ye düşer (ducking). Detay: [docs/VISUAL_STYLE.md](docs/VISUAL_STYLE.md)
 
 ## Faz Planı
 

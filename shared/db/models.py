@@ -118,6 +118,14 @@ class Club(Base):
     color_primary: Mapped[str | None] = mapped_column(String(20), nullable=True)
     color_secondary: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
+    # --- Görsel + ses teması (Faz 1 video assembly için) ---
+    background_pattern: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # "stripes-vertical" | "stripes-diagonal" | "gradient" | "solid"
+    music_theme: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Tema adı: "fenerbahce_100yil_melodic", "galatasaray_cimbombom"
+    visual_style_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # AI görsel üreticisine giden ek stil ipuçları (Hamid Sahari karikatür)
+
     characters: Mapped[list[Character]] = relationship(back_populates="club", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
@@ -135,6 +143,8 @@ class Character(Base):
     personality: Mapped[str | None] = mapped_column(Text, nullable=True)  # tek paragrafta kişilik özeti
     catchphrases: Mapped[list | None] = mapped_column(JSON, nullable=True)
     voice_id: Mapped[str | None] = mapped_column(String(120), nullable=True)  # ElevenLabs voice id (sonra)
+    visual_features: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Caricature için ayırt edici fiziksel özellikler — AI image gen prompt'una gider
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
     club: Mapped[Club | None] = relationship(back_populates="characters")

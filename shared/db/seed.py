@@ -33,10 +33,21 @@ def seed_clubs_and_characters(path: Path = CHARACTERS_FILE) -> None:
                     aliases=club_data.get("aliases", []),
                     color_primary=club_data.get("color_primary"),
                     color_secondary=club_data.get("color_secondary"),
+                    background_pattern=club_data.get("background_pattern"),
+                    music_theme=club_data.get("music_theme"),
+                    visual_style_notes=club_data.get("visual_style_notes"),
                 )
                 s.add(club)
                 s.flush()
                 log.info(f"[green]+[/] Kulüp eklendi: {club.name}")
+            else:
+                # Mevcut kulübü tema alanlarıyla güncelle (idempotent)
+                club.aliases = club_data.get("aliases", club.aliases)
+                club.color_primary = club_data.get("color_primary", club.color_primary)
+                club.color_secondary = club_data.get("color_secondary", club.color_secondary)
+                club.background_pattern = club_data.get("background_pattern", club.background_pattern)
+                club.music_theme = club_data.get("music_theme", club.music_theme)
+                club.visual_style_notes = club_data.get("visual_style_notes", club.visual_style_notes)
 
             for char_data in club_data.get("characters", []):
                 existing = s.scalar(
@@ -45,6 +56,11 @@ def seed_clubs_and_characters(path: Path = CHARACTERS_FILE) -> None:
                     )
                 )
                 if existing:
+                    # Görsel ve kişilik alanlarını güncelle (idempotent re-seed)
+                    existing.role = char_data.get("role", existing.role)
+                    existing.personality = char_data.get("personality", existing.personality)
+                    existing.catchphrases = char_data.get("catchphrases", existing.catchphrases)
+                    existing.visual_features = char_data.get("visual_features", existing.visual_features)
                     continue
                 char = Character(
                     club_id=club.id,
@@ -52,6 +68,7 @@ def seed_clubs_and_characters(path: Path = CHARACTERS_FILE) -> None:
                     role=char_data.get("role"),
                     personality=char_data.get("personality"),
                     catchphrases=char_data.get("catchphrases", []),
+                    visual_features=char_data.get("visual_features"),
                 )
                 s.add(char)
                 log.info(f"  [cyan]+[/] {char.name} ({club.name})")

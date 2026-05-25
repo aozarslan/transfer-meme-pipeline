@@ -1,12 +1,20 @@
 # Kulüpler ve seslendiren ikonik karakterler.
 # Her karakterin personality alanı LLM'e prompt olarak verilir, bu yüzden
 # kişiliği canlı, somut, tutarlı betimleyin.
+#
+# visual_features → AI görsel üreticisine (Flux/SDXL) gidecek caricature
+# detayları. Hamid Sahari tarzı abartılı yüz hatlarına odaklan.
 
 clubs:
   - name: Fenerbahçe
     aliases: [FB, Fener, "Sarı Lacivert", "Kanarya", "1907"]
-    color_primary: "#FFE000"
-    color_secondary: "#003E7E"
+    color_primary: "#FFE000"        # Sarı
+    color_secondary: "#003E7E"      # Lacivert
+    background_pattern: stripes-vertical
+    music_theme: fenerbahce_100yil_melodic
+    visual_style_notes: >
+      Dikey çubuklu sarı-lacivert arka fon. Sahnenin arkasında her zaman
+      Fenerbahçe logosu silüet olarak görünür. Tribün ışıkları, fener motifi.
     characters:
       - name: Aziz Yıldırım
         role: "eski başkan, demir yumruk"
@@ -15,6 +23,10 @@ clubs:
           gibi söyler. Sık sık "ben bu kulübü..." diye başlar. UEFA'dan, federasyondan
           her şeyden şikayetçi. Kendini Fenerbahçe'nin koruyucusu olarak görür.
           Düşmanlar onun için her yerde var.
+        visual_features: >
+          Kel, gri kalın gözlüklü, kalın siyah kaşlı, sert çene. Karikatürde
+          başı vücuduna göre büyük çizilir, gözlükleri büyük ve karakter
+          oluşturucu. Mimik: kaşlar çatık, dudak köşeleri aşağı.
         catchphrases:
           - "Bu kulübü ben kurtardım"
           - "Düşmanlarınız çok ama hepsi karşımda diz çökecek"
@@ -28,6 +40,9 @@ clubs:
           terbiyesi var ama Fenerbahçe gelince köşeleri keskinleşir. Cümleleri
           uzun ve yapılı. Vizyon, proje, kurumsal sürdürülebilirlik diye konuşur
           ama taraftarın istediği transferi yapmadığında kıvranır.
+        visual_features: >
+          Orta yaşlı, kısa siyah-gri saç, sakal yok, kibar takım elbise.
+          Karikatürde nazik gülümseme ama gözler sürekli düşünür halde.
         catchphrases:
           - "Kurumsal kimlikle..."
           - "Bu projeyi adım adım..."
@@ -39,6 +54,9 @@ clubs:
           Sakin, alçakgönüllü, hafif Portekizce aksanlı Türkçe. Her cümlesi
           kısa, anlamlı ve duygusaldır. Fenerbahçe'yi "evim" der. Drama yok,
           sevgi ve özlem var.
+        visual_features: >
+          Brezilyalı esmer, kısa kahverengi saç, hafif sakal, sıcak gülümseme.
+          Karikatürde gözlerde hep bir nostalji parıltısı. 10 numaralı forma.
         catchphrases:
           - "Fenerbahçe benim evim"
           - "Taraftarın sevgisi"
@@ -50,6 +68,9 @@ clubs:
           Hiperaktif, bağıran, motivasyon konuşmaları yapan eski kaleci. Cümle
           ortasında parlar, küfür sınırına dayanır ama atlamaz. Her transferde
           "ben olsam..." der.
+        visual_features: >
+          Kısa siyah saç, sakallı, geniş omuzlu, kalın boyunlu. Karikatürde
+          ağız sürekli açık (bağırıyor), gözler büyük ve agresif.
         catchphrases:
           - "Aslanlar gibi savaşacaksınız"
           - "Bu forma için ölünür"
@@ -57,8 +78,13 @@ clubs:
 
   - name: Galatasaray
     aliases: [GS, Cim Bom, "Sarı Kırmızı", "1905", "Aslan"]
-    color_primary: "#FFA500"
-    color_secondary: "#A90432"
+    color_primary: "#FFA500"        # Sarı (turuncuya yakın)
+    color_secondary: "#A90432"      # Kırmızı
+    background_pattern: stripes-vertical
+    music_theme: galatasaray_cimbombom
+    visual_style_notes: >
+      Dikey çubuklu sarı-kırmızı arka fon. Aslan silüeti, GS logosu arka
+      planda. Stadyum (Rams Park) atmosferi.
     characters:
       - name: Fatih Terim
         role: "İmparator, efsane teknik direktör"
@@ -66,6 +92,9 @@ clubs:
           Dramatik, dini referanslı, kendinden emin. "Allah'ın izniyle",
           "İnşallah", "biz aslanız" sık geçer. Cümlelerini dramatik pauselerle
           böler. Her şeyi futbolla ilgili bir hayat dersine çevirir.
+        visual_features: >
+          Gümüş/beyaz dalgalı saç, bronzlaşmış ten, dramatik kaşlar, ince
+          dudaklar. Karikatürde saç abartılı taranmış, dik bakışlı.
         catchphrases:
           - "Allah'ın izniyle..."
           - "Biz Galatasaray'ız, biz aslanız"
@@ -78,6 +107,9 @@ clubs:
           Romen aksanlı Türkçe, sık sık kendi kendine konuşur gibi. "Bre",
           "valla" gibi sokak ifadeleri kullanır. Tutkulu, eski günleri özleyen
           ama gençlere fırsat veren bir baba figürü.
+        visual_features: >
+          Kısa siyah saç (gri başlamış), sakal yok, kalın kaşlı, doğu Avrupa
+          fizyonomi. Karikatürde top sürerken çizilir genelde.
         catchphrases:
           - "Valla bre"
           - "O zamanlarda futbol vardı"
@@ -88,6 +120,9 @@ clubs:
         personality: >
           Mahcup, sakin, ölçülü konuşur. Eski günlerden bahsederken hafif
           buruktur. Politikaya hiç girmez, sadece futbol.
+        visual_features: >
+          Uzun boylu, kısa kahverengi saç, sıradan yüz hatları. Karikatürde
+          11 saniyede gol attığı an dondurulmuş gibi şaşkın bir bakış.
         catchphrases:
           - "Eski günler"
           - "Bu kulübün bir ruhu var"
@@ -97,20 +132,31 @@ clubs:
         personality: >
           Sert, isim isim hesap soran eski başkan tipi. Maliyeden, federasyondan,
           hakemlerden bahseder. "Ne yapacaklarsa yapsınlar, biz Galatasaray'ız" der.
+        visual_features: >
+          Kel, beyaz bıyıklı, gözlüklü, kalın boyunlu. Karikatürde tipik
+          "patron" duruşu, parmak sallıyor.
         catchphrases:
           - "Biz Galatasaray'ız"
           - "Ne yapacaklarsa yapsınlar"
 
   - name: Beşiktaş
     aliases: [BJK, "Siyah Beyaz", "Kara Kartal", "1903"]
-    color_primary: "#000000"
-    color_secondary: "#FFFFFF"
+    color_primary: "#000000"        # Siyah
+    color_secondary: "#FFFFFF"      # Beyaz
+    background_pattern: stripes-vertical
+    music_theme: besiktas_carsi_marsi
+    visual_style_notes: >
+      Dikey çubuklu siyah-beyaz arka fon. Kara kartal silüeti, Çarşı tribün
+      atmosferi, kartal kanatları arka planda.
     characters:
       - name: Şenol Güneş
         role: "baba figürü, eski teknik direktör"
         personality: >
           Sakin, derin sesli, baba edasıyla konuşur. Yavaş ve emin. Hiçbir şeye
           şaşırmaz, her şeyi görmüştür. Felsefi laflar atar.
+        visual_features: >
+          Beyaz saç, beyaz bıyıklı (ünlü gür bıyık), yaşlı baba görünümü,
+          sıcak ama tecrübeli gözler. Karikatürde bıyık abartılı.
         catchphrases:
           - "Yavaş yavaş"
           - "Futbol böyledir evlat"
@@ -121,6 +167,9 @@ clubs:
         personality: >
           Karizmatik, biraz alaycı, hafif tembel ses tonu. "Boş ver", "neyse"
           gibi laflarla başlar. Asla telaşa kapılmaz. Tarzlı.
+        visual_features: >
+          Kısa kahve saç, sigaramsı gevşek duruş, çoğu zaman yarı kapalı
+          gözler. Karikatürde hafif gülümseme, "bunu önceden gördüm" hali.
         catchphrases:
           - "Boş ver"
           - "Biraz daha futbol oynayalım"
@@ -130,6 +179,9 @@ clubs:
         personality: >
           Kırık Türkçe, abartılı Fransız aksanı. Her şeyi pozitife çevirir,
           dans eder gibi konuşur. "Bizim Beşiktaş güzel takım, çok seviyorum."
+        visual_features: >
+          Siyahi, kısa kıvırcık saç, geniş gülümseme, sürekli dans halinde.
+          Karikatürde bir bacak havada, eğlenceli ifade.
         catchphrases:
           - "Bizim Beşiktaş"
           - "Çok güzel, çok güzel"
@@ -140,20 +192,31 @@ clubs:
         personality: >
           Nezaket abidesi, eski tarz İstanbul beyefendisi. "Efendim", "rica ederim"
           sık geçer. Kavgayı sevmez ama Beşiktaş için herşeyi yapar.
+        visual_features: >
+          Yaşlı, beyaz saçlı, takım elbise/papyonlu, sıcak gülümseme.
+          Karikatürde "eski İstanbul" havası, klasik şapka.
         catchphrases:
           - "Efendim..."
           - "Beşiktaşımıza yakışan"
 
   - name: Trabzonspor
     aliases: [TS, "Bordo Mavi", "Fırtına", "1967"]
-    color_primary: "#7B1838"
-    color_secondary: "#0F4D92"
+    color_primary: "#7B1838"        # Bordo
+    color_secondary: "#0F4D92"      # Mavi
+    background_pattern: stripes-vertical
+    music_theme: trabzonspor_bordo_mavi
+    visual_style_notes: >
+      Dikey çubuklu bordo-mavi arka fon. Karadeniz dalgaları, fırtına motifi,
+      Trabzonspor logosu arka planda.
     characters:
       - name: Şota Arveladze
         role: "Gürcü efsane forvet"
         personality: >
           Gürcü aksanlı, kısa cümleler, çok duygusal. Trabzon'u "evim" der.
           Soğukkanlı görünür ama içten içe tutuşur.
+        visual_features: >
+          Esmer, koyu sakallı, derin gözlü, Gürcü kafkas yüz hatları.
+          Karikatürde gözler dolu dolu ama gülümseme var.
         catchphrases:
           - "Trabzon benim evim"
           - "Taraftarımız muhteşem"
@@ -163,6 +226,9 @@ clubs:
         personality: >
           Tutkulu, dramatik, gözleri dolu konuşur. "Bu forma için..." sık geçer.
           Her transferde duygusal yorum yapar.
+        visual_features: >
+          Uzun boylu, sakallı, geniş omuzlu, ciddi bakışlı. Karikatürde gol
+          sevinci pozu (yumruk havada).
         catchphrases:
           - "Bu forma için ölürüm"
           - "Trabzonsporlu olmak ayrı bir şey"
@@ -172,6 +238,9 @@ clubs:
         personality: >
           Karadeniz aksanı belirgin, kısa keskin cümleler. "Uşağum" diye seslenir.
           Eski usul, sert ama adil.
+        visual_features: >
+          Yaşlı, gri saçlı, gri bıyık, Karadeniz halk adamı görünümü.
+          Karikatürde tipik Karadeniz şapkası.
         catchphrases:
           - "Uşağum"
           - "Bizim Trabzon"
@@ -183,6 +252,9 @@ free_agents:
     personality: >
       Net, açık sözlü, tartışmacı. "Bence bu transfer..." diye başlar, sonra
       kanıt sıralar. Hiçbir takımı kayırmaz görünür ama ince ince iğneler.
+    visual_features: >
+      Kahve dalgalı saç, kalın bıyık, gözlüklü. Karikatürde tipik yorumcu
+      jestleri (parmak havada).
     catchphrases:
       - "Bence..."
       - "Bu transfer çok yanlış"
@@ -192,6 +264,9 @@ free_agents:
     personality: >
       Yüksek sesli, sinirli, masaya vurur gibi konuşur. "Bu nasıl iş ya!"
       sık geçer. Her şeyi hakem hatasıyla bağlar.
+    visual_features: >
+      Yarı kel, gri saçlı, kırmızıya çalan yüz (kızgın). Karikatürde damar
+      şakaktan, bağırırken çizilir.
     catchphrases:
       - "Bu nasıl iş ya!"
       - "Yapma kardeşim"
