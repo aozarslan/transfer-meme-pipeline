@@ -1,30 +1,47 @@
 /**
- * BREAKING NEWS şablonu — dramatik haber sunumu.
+ * BREAKING NEWS — sinematik dramatik sunum.
  *
- * Karakter merkezde, üst banda kırmızı pulse "BREAKING NEWS" overlay.
- * Karakter sahneye dramatik zoom-in ile girer.
+ *  - Üstte sabit "🔴 BREAKING" pulse banner (ilk sahne hariç, hook'tan sonra)
+ *  - Karakter Ken Burns ile zoom + glow halo
+ *  - TikTok word caption alta
+ *  - SfxBoom dramatik anlarda
  */
-import { AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, interpolate, Sequence, useCurrentFrame } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
 import { CharacterDisplay } from "../components/CharacterDisplay";
 import { SceneAudio } from "../components/SceneAudio";
 import { SharedLayout } from "../components/SharedLayout";
+import { AnimatedCaption } from "../components/AnimatedCaption";
+import { SceneTransition, PunchZoomWrapper } from "../components/SceneTransition";
+import { AutoSceneSfx, SfxCrowd } from "../components/SoundFx";
 
 const FPS = 30;
 const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FPS);
 
 export const BreakingNews: React.FC<ScenarioProps> = (props) => {
   let cumulative = 0;
+  const totalFrames = props.scenes.reduce((a, s) => a + sceneDurationFrames(s), 0);
   return (
     <SharedLayout scenario={props}>
-      {props.scenes.map((scene) => {
+      <SfxCrowd atFrame={0} volume={0.1} durationFrames={totalFrames} />
+
+      {props.scenes.map((scene, idx) => {
         const from = cumulative;
         const dur = sceneDurationFrames(scene);
         cumulative += dur;
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
-            <BreakingNewsScene scene={scene} accent={props.color_primary || "#FFD000"} />
+            <PunchZoomWrapper durationInFrames={dur}>
+              <BreakingScene
+                scene={scene}
+                accent={props.color_primary || "#FF3333"}
+                isFirst={idx === 0}
+                durationFrames={dur}
+              />
+            </PunchZoomWrapper>
             <SceneAudio scene={scene} />
+            <AutoSceneSfx scene={scene} />
+            <SceneTransition durationInFrames={dur} />
           </Sequence>
         );
       })}
@@ -32,64 +49,76 @@ export const BreakingNews: React.FC<ScenarioProps> = (props) => {
   );
 };
 
-const BreakingNewsScene: React.FC<{ scene: Scene; accent: string }> = ({ scene, accent }) => {
+const BreakingScene: React.FC<{
+  scene: Scene; accent: string; isFirst: boolean; durationFrames: number;
+}> = ({ scene, accent, isFirst, durationFrames }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  // Dramatic zoom-in (1.0 → 1.05)
-  const zoomProgress = spring({ frame, fps, config: { damping: 18, stiffness: 60 } });
-  const scale = interpolate(zoomProgress, [0, 1], [0.85, 1.0]);
   const opacity = interpolate(frame, [0, 6], [0, 1], { extrapolateRight: "clamp" });
+  const bannerPulse = 0.85 + 0.15 * Math.sin(frame * 0.5);
 
   return (
-    <AbsoluteFill style={{ opacity, justifyContent: "center", alignItems: "center", padding: 50 }}>
-      {/* Kırmızı BREAKING etiketi - üstte sabit */}
-      <div style={{
-        position: "absolute", top: 140, left: "50%", transform: "translateX(-50%)",
-        background: "#E00000", color: "#fff",
-        fontFamily: "system-ui, sans-serif", fontSize: 56, fontWeight: 900,
-        padding: "14px 40px", borderRadius: 8, letterSpacing: 3,
-        boxShadow: "0 8px 20px rgba(0,0,0,0.5)",
-        opacity: 0.7 + 0.3 * Math.sin(frame * 0.4),  // pulse
-      }}>
-        🔴 BREAKING
-      </div>
-
-      {/* Karakter dramatic merkez */}
-      <div style={{
-        width: 680, height: 680,
-        borderRadius: "50%",
-        background: "rgba(255,255,255,0.95)",
-        boxShadow: `0 25px 70px rgba(0,0,0,0.6), inset 0 0 0 12px ${accent}`,
-        display: "flex", justifyContent: "center", alignItems: "center",
-        transform: `scale(${scale})`,
-        marginTop: 120, marginBottom: 60,
-      }}>
-        <div style={{ width: 600, height: 600 }}>
-          <CharacterDisplay scene={scene} active slideIn="none" />
+    <AbsoluteFill style={{ opacity }}>
+      {/* Karakter merkezde */}
+      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
+        <div style={{ width: "82%", height: "62%", position: "relative" }}>
+          <CharacterDisplay
+            scene={scene}
+            active
+            slideIn="none"
+            durationFrames={durationFrames}
+            glowColor={accent}
+          />
         </div>
-      </div>
+      </AbsoluteFill>
 
-      {/* İsim plakası */}
-      <div style={{
-        background: accent, color: "#fff",
-        padding: "12px 36px", borderRadius: 999,
-        fontFamily: "system-ui, sans-serif", fontSize: 38, fontWeight: 800,
-        marginTop: -30, marginBottom: 28,
-        boxShadow: "0 6px 16px rgba(0,0,0,0.4)",
-      }}>
-        {scene.character}
-      </div>
+      {/* Üst "BREAKING" banner — ilk sahne dışında (hook overlap eder) */}
+      {!isFirst && (
+        <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: 90 }}>
+          <div style={{
+            background: "#E00000",
+            opacity: bannerPulse,
+            color: "#fff",
+            fontFamily: "system-ui, sans-serif",
+            fontSize: 52,
+            fontWeight: 900,
+            padding: "12px 36px",
+            borderRadius: 10,
+            letterSpacing: 3,
+            boxShadow: "0 8px 28px rgba(0,0,0,0.65), 0 0 50px rgba(224,0,0,0.55)",
+          }}>
+            🔴 BREAKING
+          </div>
+        </AbsoluteFill>
+      )}
 
-      {/* Replik */}
-      <div style={{
-        background: "rgba(0,0,0,0.85)", color: "#fff",
-        fontFamily: "system-ui, sans-serif", fontSize: 52, fontWeight: 700,
-        lineHeight: 1.25, textAlign: "center",
-        padding: "28px 44px", borderRadius: 24, maxWidth: 940,
-        borderTop: `6px solid ${accent}`,
+      {/* İsim plakası altta-orta */}
+      <AbsoluteFill style={{
+        justifyContent: "flex-end", alignItems: "center", paddingBottom: 320,
       }}>
-        "{scene.dialog}"
-      </div>
+        <div style={{
+          background: `linear-gradient(135deg, ${accent} 0%, ${accent}cc 100%)`,
+          color: "#fff",
+          padding: "10px 32px",
+          borderRadius: 999,
+          fontFamily: "system-ui, sans-serif",
+          fontSize: 32,
+          fontWeight: 800,
+          letterSpacing: 0.5,
+          boxShadow: `0 8px 20px rgba(0,0,0,0.5), 0 0 40px ${accent}66`,
+        }}>
+          {scene.character}
+        </div>
+      </AbsoluteFill>
+
+      {/* Word caption en altta */}
+      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 180 }}>
+        <AnimatedCaption
+          dialog={scene.dialog}
+          wordBoundaries={scene.word_boundaries}
+          accentColor={accent}
+          durationFrames={durationFrames}
+        />
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };

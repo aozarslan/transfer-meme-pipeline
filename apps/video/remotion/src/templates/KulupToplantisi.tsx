@@ -1,31 +1,41 @@
 /**
- * KULÜP TOPLANTISI şablonu — split-screen 2 karakter karşılıklı.
+ * KULÜP TOPLANTISI — 2 karakter karşılıklı, sahne içinde "diyalog" hissi.
  *
- * Sahnede konuşan karakter büyük + parlak; diğer karakter küçük + soluk
- * (dim) ama hep ekranda. Konuşma değişince roller değişir.
+ *  - İki karakter yan yana, aktif konuşan büyük + parlak, dinleyen küçük + dim
+ *  - Aktif olan + sahne giriş anında SfxWhoosh
+ *  - Caption alta (aktif karakterin sözü)
+ *  - Camera "pan" hissi: pasif karakter sahne başında çekilir, aktif öne çıkar
  */
 import { AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
-import { CharacterAvatar } from "../components/CharacterAvatar";
 import { CharacterDisplay } from "../components/CharacterDisplay";
 import { SceneAudio } from "../components/SceneAudio";
 import { SharedLayout } from "../components/SharedLayout";
+import { AnimatedCaption } from "../components/AnimatedCaption";
+import { SceneTransition, PunchZoomWrapper } from "../components/SceneTransition";
+import { AutoSceneSfx, SfxCrowd } from "../components/SoundFx";
 
 const FPS = 30;
 const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FPS);
 
 export const KulupToplantisi: React.FC<ScenarioProps> = (props) => {
-  // İki ana karakter — ilk iki farklı karakter
+  // İlk 2 farklı karakter
   const uniqueCharacters: string[] = [];
   for (const s of props.scenes) {
     if (!uniqueCharacters.includes(s.character)) uniqueCharacters.push(s.character);
     if (uniqueCharacters.length === 2) break;
   }
-  const [charA, charB] = uniqueCharacters.length >= 2 ? uniqueCharacters : [uniqueCharacters[0], uniqueCharacters[0]];
+  const [charA, charB] = uniqueCharacters.length >= 2
+    ? uniqueCharacters
+    : [uniqueCharacters[0], uniqueCharacters[0]];
 
   let cumulative = 0;
+  const totalFrames = props.scenes.reduce((a, s) => a + sceneDurationFrames(s), 0);
+
   return (
     <SharedLayout scenario={props}>
+      <SfxCrowd atFrame={0} volume={0.12} durationFrames={totalFrames} />
+
       {props.scenes.map((scene) => {
         const from = cumulative;
         const dur = sceneDurationFrames(scene);
@@ -33,14 +43,19 @@ export const KulupToplantisi: React.FC<ScenarioProps> = (props) => {
         const speakingLeft = scene.character === charA;
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
-            <ToplantiScene
-              scene={scene}
-              accent={props.color_primary || "#fff"}
-              characterLeft={charA}
-              characterRight={charB}
-              speakingLeft={speakingLeft}
-            />
+            <PunchZoomWrapper durationInFrames={dur}>
+              <ToplantiScene
+                scene={scene}
+                accent={props.color_primary || "#fff"}
+                characterLeft={charA}
+                characterRight={charB}
+                speakingLeft={speakingLeft}
+                durationFrames={dur}
+              />
+            </PunchZoomWrapper>
             <SceneAudio scene={scene} />
+            <AutoSceneSfx scene={scene} />
+            <SceneTransition durationInFrames={dur} />
           </Sequence>
         );
       })}
@@ -51,58 +66,88 @@ export const KulupToplantisi: React.FC<ScenarioProps> = (props) => {
 const ToplantiScene: React.FC<{
   scene: Scene; accent: string;
   characterLeft: string; characterRight: string;
-  speakingLeft: boolean;
-}> = ({ scene, accent, characterLeft, characterRight, speakingLeft }) => {
+  speakingLeft: boolean; durationFrames: number;
+}> = ({ scene, accent, characterLeft, characterRight, speakingLeft, durationFrames }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const fadeIn = interpolate(frame, [0, 6], [0, 1], { extrapolateRight: "clamp" });
+  const fadeIn = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
+
+  // Aktif scene karakter bilgileri (her iki kişi için)
+  const leftScene: Scene = speakingLeft ? scene : {
+    ...scene,
+    character: characterLeft,
+    audio_amplitudes: undefined,
+    word_boundaries: undefined,
+    gesture: undefined,
+    emotion: "sakin",
+  };
+  const rightScene: Scene = !speakingLeft ? scene : {
+    ...scene,
+    character: characterRight,
+    audio_amplitudes: undefined,
+    word_boundaries: undefined,
+    gesture: undefined,
+    emotion: "sakin",
+  };
 
   return (
     <AbsoluteFill style={{ opacity: fadeIn }}>
       {/* İki karakter yan yana */}
       <AbsoluteFill style={{
-        justifyContent: "center", alignItems: "center",
-        flexDirection: "row", gap: 20, paddingTop: 160,
+        flexDirection: "row",
+        justifyContent: "space-around",
+        alignItems: "center",
+        paddingTop: 180,
+        paddingBottom: 320,
+        gap: 0,
       }}>
         <CharacterColumn
-          name={characterLeft}
-          emotion={speakingLeft ? scene.emotion : "sakin"}
-          gesture={speakingLeft ? scene.gesture : undefined}
+          scene={leftScene}
           active={speakingLeft}
           accent={accent}
-          fps={fps}
+          fps={30}
           frame={frame}
-          wordBoundaries={speakingLeft ? scene.word_boundaries : undefined}
-          audioAmplitudes={speakingLeft ? scene.audio_amplitudes : undefined}
           slideIn="left"
+          durationFrames={durationFrames}
         />
         <CharacterColumn
-          name={characterRight}
-          emotion={!speakingLeft ? scene.emotion : "sakin"}
-          gesture={!speakingLeft ? scene.gesture : undefined}
+          scene={rightScene}
           active={!speakingLeft}
           accent={accent}
-          fps={fps}
+          fps={30}
           frame={frame}
-          wordBoundaries={!speakingLeft ? scene.word_boundaries : undefined}
-          audioAmplitudes={!speakingLeft ? scene.audio_amplitudes : undefined}
           slideIn="right"
+          durationFrames={durationFrames}
         />
       </AbsoluteFill>
 
-      {/* Aktif karakterin replik kutusu */}
-      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", padding: 80, paddingBottom: 200 }}>
+      {/* Konuşan kişinin replik kutusu (caption) */}
+      <AbsoluteFill style={{
+        justifyContent: "flex-end",
+        alignItems: "center",
+        paddingBottom: 150,
+      }}>
         <div style={{
-          background: "rgba(0,0,0,0.88)", color: "#fff",
-          fontFamily: "system-ui, sans-serif", fontSize: 48, fontWeight: 700,
-          lineHeight: 1.25, textAlign: "center",
-          padding: "26px 40px", borderRadius: 20, maxWidth: 940,
-          borderTop: `6px solid ${accent}`,
+          background: "rgba(0,0,0,0.85)",
+          padding: "20px 32px",
+          borderRadius: 24,
+          borderTop: `5px solid ${accent}`,
+          maxWidth: 940,
         }}>
-          <div style={{ fontSize: 24, color: accent, marginBottom: 8, fontWeight: 600 }}>
+          <div style={{
+            color: accent,
+            fontSize: 26,
+            fontWeight: 800,
+            marginBottom: 10,
+            letterSpacing: 0.5,
+          }}>
             {scene.character}:
           </div>
-          "{scene.dialog}"
+          <AnimatedCaption
+            dialog={scene.dialog}
+            wordBoundaries={scene.word_boundaries}
+            accentColor={accent}
+            durationFrames={durationFrames}
+          />
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
@@ -110,54 +155,47 @@ const ToplantiScene: React.FC<{
 };
 
 const CharacterColumn: React.FC<{
-  name: string; emotion?: string; active: boolean; accent: string;
+  scene: Scene; active: boolean; accent: string;
   frame: number; fps: number;
-  wordBoundaries?: import("../types").WordBoundary[];
-  audioAmplitudes?: number[];
-  gesture?: import("../types").Gesture;
-  slideIn?: "left" | "right" | "none";
-}> = ({ name, emotion, active, accent, frame, fps, wordBoundaries, audioAmplitudes, gesture, slideIn }) => {
-  const targetScale = active ? 1.0 : 0.78;
-  const scale = spring({ frame, fps, config: { damping: 12, stiffness: 80 } }) * (targetScale - 0.78) + 0.78;
-  const opacity = active ? 1 : 0.55;
+  slideIn: "left" | "right";
+  durationFrames: number;
+}> = ({ scene, active, accent, frame, fps, slideIn, durationFrames }) => {
+  const targetScale = active ? 1.0 : 0.7;
+  const scale = spring({ frame, fps, config: { damping: 12, stiffness: 80 } }) *
+    (targetScale - 0.7) + 0.7;
+  const opacity = active ? 1 : 0.5;
 
   return (
     <div style={{
-      width: 460, height: 460,
-      transform: `scale(${scale})`, opacity,
+      width: 480, height: 580,
+      transform: `scale(${scale})`,
+      opacity,
       transition: "all 0.3s ease",
+      position: "relative",
     }}>
+      <CharacterDisplay
+        scene={scene}
+        active={active}
+        slideIn={slideIn}
+        durationFrames={durationFrames}
+        glowColor={accent}
+      />
       <div style={{
-        width: "100%", height: "100%",
-        borderRadius: "50%",
-        background: "rgba(255,255,255,0.95)",
-        boxShadow: active
-          ? `0 20px 50px rgba(0,0,0,0.5), inset 0 0 0 10px ${accent}`
-          : `0 10px 20px rgba(0,0,0,0.3), inset 0 0 0 6px ${accent}80`,
-        display: "flex", justifyContent: "center", alignItems: "center",
-      }}>
-        <div style={{ width: "85%", height: "85%" }}>
-          <CharacterAvatar
-            name={name}
-            emotion={emotion}
-            gesture={gesture}
-            talking={active}
-            wordBoundaries={wordBoundaries}
-            audioAmplitudes={audioAmplitudes}
-            slideIn={slideIn}
-          />
-        </div>
-      </div>
-      <div style={{
+        position: "absolute",
+        bottom: -10,
+        left: "50%",
+        transform: "translateX(-50%)",
         background: active ? accent : `${accent}80`,
         color: "#fff",
-        padding: "8px 24px", borderRadius: 999,
-        fontFamily: "system-ui, sans-serif", fontSize: 28, fontWeight: 700,
-        textAlign: "center",
-        marginTop: -16, width: "fit-content", margin: "-16px auto 0",
-        boxShadow: "0 4px 10px rgba(0,0,0,0.3)",
+        padding: "6px 22px",
+        borderRadius: 999,
+        fontFamily: "system-ui, sans-serif",
+        fontSize: 26,
+        fontWeight: 800,
+        whiteSpace: "nowrap",
+        boxShadow: active ? `0 6px 16px rgba(0,0,0,0.5)` : "none",
       }}>
-        {name}
+        {scene.character}
       </div>
     </div>
   );

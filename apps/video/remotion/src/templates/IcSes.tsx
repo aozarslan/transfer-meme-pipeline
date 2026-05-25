@@ -1,14 +1,19 @@
 /**
- * İÇ SES şablonu — tek karakter close-up monolog.
+ * İÇ SES — duygusal monolog, sinematik soft.
  *
- * Karakter büyük, ekranı dolduran avatar, soft blur ve hafif yavaş zoom.
- * Replik altyazı küçük, atmosfer ağırlıklı.
+ *  - Tek karakter büyük (ekrana dolu) + radial vinyet
+ *  - Yavaş camera zoom + parallax
+ *  - Italic Georgia düşünce balonu altta
+ *  - Daha az SFX (sadece subtle whoosh entry)
  */
-import { AbsoluteFill, interpolate, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, interpolate, Sequence, useCurrentFrame } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
 import { CharacterDisplay } from "../components/CharacterDisplay";
 import { SceneAudio } from "../components/SceneAudio";
 import { SharedLayout } from "../components/SharedLayout";
+import { AnimatedCaption } from "../components/AnimatedCaption";
+import { SceneTransition, PunchZoomWrapper } from "../components/SceneTransition";
+import { SfxWhoosh } from "../components/SoundFx";
 
 const FPS = 30;
 const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FPS);
@@ -16,15 +21,23 @@ const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FP
 export const IcSes: React.FC<ScenarioProps> = (props) => {
   let cumulative = 0;
   return (
-    <SharedLayout scenario={props}>
+    <SharedLayout scenario={props} atmosphere="low">
       {props.scenes.map((scene) => {
         const from = cumulative;
         const dur = sceneDurationFrames(scene);
         cumulative += dur;
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
-            <IcSesScene scene={scene} accent={props.color_primary || "#fff"} duration={dur} />
+            <PunchZoomWrapper durationInFrames={dur}>
+              <IcSesScene
+                scene={scene}
+                accent={props.color_primary || "#fff"}
+                durationFrames={dur}
+              />
+            </PunchZoomWrapper>
             <SceneAudio scene={scene} />
+            <SfxWhoosh atFrame={0} volume={0.25} />
+            <SceneTransition durationInFrames={dur} />
           </Sequence>
         );
       })}
@@ -32,47 +45,57 @@ export const IcSes: React.FC<ScenarioProps> = (props) => {
   );
 };
 
-const IcSesScene: React.FC<{ scene: Scene; accent: string; duration: number }> = ({ scene, accent, duration }) => {
+const IcSesScene: React.FC<{ scene: Scene; accent: string; durationFrames: number }> = ({
+  scene, accent, durationFrames,
+}) => {
   const frame = useCurrentFrame();
-  // Yavaş zoom 1.0 → 1.08
-  const zoom = interpolate(frame, [0, duration], [1.0, 1.08], { extrapolateRight: "clamp" });
-  const fadeIn = interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" });
+  const fadeIn = interpolate(frame, [0, 14], [0, 1], { extrapolateRight: "clamp" });
 
   return (
-    <AbsoluteFill style={{ opacity: fadeIn, justifyContent: "center", alignItems: "center", padding: 40 }}>
-      {/* Karanlık radial gradient — close-up vinyet hissi */}
+    <AbsoluteFill style={{ opacity: fadeIn }}>
+      {/* Karanlık radial vinyet — close-up hissi */}
       <AbsoluteFill style={{
-        background: "radial-gradient(circle, rgba(0,0,0,0) 30%, rgba(0,0,0,0.7) 90%)",
+        background: "radial-gradient(circle, rgba(0,0,0,0) 25%, rgba(0,0,0,0.8) 95%)",
       }} />
 
-      {/* Büyük karakter — ekranı dolduran */}
-      <div style={{
-        width: 820, height: 820,
-        transform: `scale(${zoom})`,
-        filter: "drop-shadow(0 30px 60px rgba(0,0,0,0.6))",
-      }}>
-        <CharacterDisplay scene={scene} active slideIn="none" />
-      </div>
+      {/* Büyük karakter ekranı dolduran */}
+      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
+        <div style={{ width: "90%", height: "72%", position: "relative" }}>
+          <CharacterDisplay
+            scene={scene}
+            active
+            slideIn="none"
+            durationFrames={durationFrames}
+            glowColor={accent}
+          />
+        </div>
+      </AbsoluteFill>
 
-      {/* Düşünce balonu — hafif italic, ince */}
-      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", padding: 80, paddingBottom: 180 }}>
+      {/* İsim — küçük üst */}
+      <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: 130 }}>
         <div style={{
-          background: "rgba(0,0,0,0.78)", color: "#fff",
+          background: "rgba(0,0,0,0.6)",
+          color: accent,
+          padding: "8px 24px",
+          borderRadius: 999,
           fontFamily: "Georgia, serif",
-          fontSize: 46, fontWeight: 400, fontStyle: "italic",
-          lineHeight: 1.4, textAlign: "center",
-          padding: "26px 44px", borderRadius: 30, maxWidth: 880,
-          borderLeft: `6px solid ${accent}`,
-          borderRight: `6px solid ${accent}`,
+          fontSize: 26,
+          fontStyle: "italic",
+          letterSpacing: 1,
+          border: `1px solid ${accent}77`,
         }}>
-          "{scene.dialog}"
+          — {scene.character} —
         </div>
-        <div style={{
-          marginTop: 14, color: accent,
-          fontFamily: "Georgia, serif", fontSize: 26, fontStyle: "italic",
-        }}>
-          — {scene.character}
-        </div>
+      </AbsoluteFill>
+
+      {/* Word caption — italic Georgia stilinde altta */}
+      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 170 }}>
+        <AnimatedCaption
+          dialog={scene.dialog}
+          wordBoundaries={scene.word_boundaries}
+          accentColor={accent}
+          durationFrames={durationFrames}
+        />
       </AbsoluteFill>
     </AbsoluteFill>
   );

@@ -8,14 +8,19 @@ import { SceneAudio } from "../components/SceneAudio";
 import { SharedLayout } from "../components/SharedLayout";
 import { AnimatedCaption } from "../components/AnimatedCaption";
 import { SceneTransition, PunchZoomWrapper } from "../components/SceneTransition";
+import { AutoSceneSfx, SfxCrowd } from "../components/SoundFx";
 
 const FPS = 30;
 const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FPS);
 
 export const TaraftarReaksiyon: React.FC<ScenarioProps> = (props) => {
   let cumulative = 0;
+  const totalFrames = props.scenes.reduce((a, s) => a + sceneDurationFrames(s), 0);
   return (
     <SharedLayout scenario={props}>
+      {/* Tüm video boyunca düşük seviye stadyum tezahürat ambiyansı */}
+      <SfxCrowd atFrame={0} volume={0.13} durationFrames={totalFrames} />
+
       {props.scenes.map((scene) => {
         const from = cumulative;
         const dur = sceneDurationFrames(scene);
@@ -31,6 +36,7 @@ export const TaraftarReaksiyon: React.FC<ScenarioProps> = (props) => {
               />
             </PunchZoomWrapper>
             <SceneAudio scene={scene} />
+            <AutoSceneSfx scene={scene} />
             <SceneTransition durationInFrames={dur} />
           </Sequence>
         );
