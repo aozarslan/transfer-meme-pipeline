@@ -51,7 +51,15 @@ const IcSesScene: React.FC<{ scene: Scene; accent: string; duration: number }> =
         transform: `scale(${zoom})`,
         filter: "drop-shadow(0 30px 60px rgba(0,0,0,0.6))",
       }}>
-        <CharacterAvatar name={scene.character} emotion={scene.emotion} talking wordBoundaries={scene.word_boundaries} />
+        <CharacterAvatar
+          name={scene.character}
+          emotion={scene.emotion}
+          gesture={scene.gesture}
+          talking
+          wordBoundaries={scene.word_boundaries}
+          audioAmplitudes={scene.audio_amplitudes}
+          slideIn="none"
+        />
       </div>
 
       {/* Düşünce balonu — hafif italic, ince */}

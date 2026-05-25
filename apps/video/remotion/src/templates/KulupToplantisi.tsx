@@ -66,20 +66,26 @@ const ToplantiScene: React.FC<{
         <CharacterColumn
           name={characterLeft}
           emotion={speakingLeft ? scene.emotion : "sakin"}
+          gesture={speakingLeft ? scene.gesture : undefined}
           active={speakingLeft}
           accent={accent}
           fps={fps}
           frame={frame}
           wordBoundaries={speakingLeft ? scene.word_boundaries : undefined}
+          audioAmplitudes={speakingLeft ? scene.audio_amplitudes : undefined}
+          slideIn="left"
         />
         <CharacterColumn
           name={characterRight}
           emotion={!speakingLeft ? scene.emotion : "sakin"}
+          gesture={!speakingLeft ? scene.gesture : undefined}
           active={!speakingLeft}
           accent={accent}
           fps={fps}
           frame={frame}
           wordBoundaries={!speakingLeft ? scene.word_boundaries : undefined}
+          audioAmplitudes={!speakingLeft ? scene.audio_amplitudes : undefined}
+          slideIn="right"
         />
       </AbsoluteFill>
 
@@ -106,7 +112,10 @@ const CharacterColumn: React.FC<{
   name: string; emotion?: string; active: boolean; accent: string;
   frame: number; fps: number;
   wordBoundaries?: import("../types").WordBoundary[];
-}> = ({ name, emotion, active, accent, frame, fps, wordBoundaries }) => {
+  audioAmplitudes?: number[];
+  gesture?: import("../types").Gesture;
+  slideIn?: "left" | "right" | "none";
+}> = ({ name, emotion, active, accent, frame, fps, wordBoundaries, audioAmplitudes, gesture, slideIn }) => {
   const targetScale = active ? 1.0 : 0.78;
   const scale = spring({ frame, fps, config: { damping: 12, stiffness: 80 } }) * (targetScale - 0.78) + 0.78;
   const opacity = active ? 1 : 0.55;
@@ -127,7 +136,15 @@ const CharacterColumn: React.FC<{
         display: "flex", justifyContent: "center", alignItems: "center",
       }}>
         <div style={{ width: "85%", height: "85%" }}>
-          <CharacterAvatar name={name} emotion={emotion} talking={active} wordBoundaries={wordBoundaries} />
+          <CharacterAvatar
+            name={name}
+            emotion={emotion}
+            gesture={gesture}
+            talking={active}
+            wordBoundaries={wordBoundaries}
+            audioAmplitudes={audioAmplitudes}
+            slideIn={slideIn}
+          />
         </div>
       </div>
       <div style={{

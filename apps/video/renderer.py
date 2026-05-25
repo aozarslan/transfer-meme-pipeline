@@ -6,7 +6,9 @@ ve `npx remotion render` subprocess'ini çalıştırır.
 from __future__ import annotations
 
 import json
+import math
 import shutil
+import struct
 import subprocess
 import unicodedata
 from dataclasses import dataclass
@@ -70,6 +72,41 @@ def _probe_duration_ms(audio_path: Path) -> int:
         return 0
 
 
+def _extract_audio_amplitudes(mp3_path: Path, fps: int = 30) -> list[float]:
+    """Audio'dan frame başına RMS amplitude (0-1) çıkar.
+
+    Bu, lip-sync için gerçek mouth animation kaynağı: konuşma yüksek → ağız açık,
+    pause/sessizlik → ağız kapalı. ffmpeg ile düşük sample rate PCM (11025 Hz mono)
+    okur, frame penceresinde RMS hesaplar, normalize eder.
+    """
+    SR = 11025
+    proc = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(mp3_path),
+         "-f", "s16le", "-ar", str(SR), "-ac", "1", "-"],
+        capture_output=True,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        return []
+
+    raw = proc.stdout
+    samples_per_frame = SR // fps  # ~367 samples / frame @ 30fps
+    amplitudes: list[float] = []
+    for i in range(0, len(raw), samples_per_frame * 2):  # *2: 16-bit = 2 bytes
+        chunk = raw[i: i + samples_per_frame * 2]
+        if len(chunk) < 2:
+            break
+        try:
+            samples = struct.unpack(f"<{len(chunk) // 2}h", chunk)
+        except struct.error:
+            break
+        if not samples:
+            break
+        rms = math.sqrt(sum(s * s for s in samples) / len(samples))
+        # Konuşma için 4x gain — 0-1 aralığına bind
+        amplitudes.append(min(1.0, (rms / 32768) * 4.0))
+    return amplitudes
+
+
 def _generate_scene_audio(scenes: list[dict], remotion_dir: Path) -> list[dict]:
     """Her sahne için TTS üret, audio_url + gerçek süreyi ekle.
 
@@ -97,14 +134,17 @@ def _generate_scene_audio(scenes: list[dict], remotion_dir: Path) -> list[dict]:
         # Görsel süreyi konuşma süresine + 600ms buffer'a uydur
         visual_ms = max(actual_ms + 600, 2500)
 
-        # Kelime sınırlarını gerçek TTS süresinden tahmin et (lip-sync için)
+        # Kelime sınırlarını gerçek TTS süresinden tahmin et (yedek lip-sync)
         word_boundaries = estimate_word_boundaries(dialog, actual_ms) if actual_ms else []
+        # Gerçek audio amplitude (lip-sync ana kaynağı)
+        amplitudes = _extract_audio_amplitudes(public_path)
 
         enriched_scene = dict(scene)
         enriched_scene["audio_url"] = f"audio/{local_name}"
         enriched_scene["audio_duration_ms"] = actual_ms
         enriched_scene["duration_ms"] = visual_ms
         enriched_scene["word_boundaries"] = [wb.__dict__ for wb in word_boundaries]
+        enriched_scene["audio_amplitudes"] = amplitudes
         enriched.append(enriched_scene)
 
     return enriched

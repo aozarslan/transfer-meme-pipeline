@@ -9,6 +9,8 @@ export type WordBoundary = {
   text: string;
 };
 
+export type Gesture = "nod" | "shake" | "point" | "shrug" | "raise-fist" | "facepalm" | "laugh";
+
 export type Scene = {
   scene_id: number;
   character: string;
@@ -16,11 +18,14 @@ export type Scene = {
   visual_note?: string;
   duration_ms: number;
   emotion?: string;
+  gesture?: Gesture;
   /** Public folder altında ses dosyası yolu (örn. "audio/abc123.mp3") */
   audio_url?: string;
   audio_duration_ms?: number;
-  /** Kelime sınırları (lip-sync mouth animation için) */
+  /** Kelime sınırları (lip-sync mouth animation için — yedek) */
   word_boundaries?: WordBoundary[];
+  /** Frame başına audio RMS amplitude (0-1) — gerçek lip-sync kaynağı */
+  audio_amplitudes?: number[];
 };
 
 export type ScenarioProps = {

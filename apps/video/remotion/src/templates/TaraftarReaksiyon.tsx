@@ -54,7 +54,15 @@ const TaraftarScene: React.FC<{ scene: Scene; accent: string }> = ({ scene, acce
           display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden",
         }}>
           <div style={{ width: 580, height: 580 }}>
-            <CharacterAvatar name={scene.character} emotion={scene.emotion} talking wordBoundaries={scene.word_boundaries} />
+            <CharacterAvatar
+              name={scene.character}
+              emotion={scene.emotion}
+              gesture={scene.gesture}
+              talking
+              wordBoundaries={scene.word_boundaries}
+              audioAmplitudes={scene.audio_amplitudes}
+              slideIn={scene.scene_id % 2 === 1 ? "left" : "right"}
+            />
           </div>
         </div>
         <div style={{

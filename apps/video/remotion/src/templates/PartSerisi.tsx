@@ -71,7 +71,15 @@ const PartSerisiScene: React.FC<{ scene: Scene; accent: string; isLast: boolean 
         marginBottom: 40,
       }}>
         <div style={{ width: 540, height: 540 }}>
-          <CharacterAvatar name={scene.character} emotion={scene.emotion} talking wordBoundaries={scene.word_boundaries} />
+          <CharacterAvatar
+          name={scene.character}
+          emotion={scene.emotion}
+          gesture={scene.gesture}
+          talking
+          wordBoundaries={scene.word_boundaries}
+          audioAmplitudes={scene.audio_amplitudes}
+          slideIn={scene.scene_id % 2 === 1 ? "left" : "right"}
+        />
         </div>
       </div>
 

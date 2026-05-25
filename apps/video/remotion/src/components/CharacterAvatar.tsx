@@ -1,28 +1,31 @@
-import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { interpolate, useCurrentFrame, useVideoConfig, spring } from "remotion";
 import {
   CHARACTER_FEATURES,
   DEFAULT_FEATURES,
   type CharacterFeatures,
 } from "../data/characterFeatures";
-import type { WordBoundary } from "../types";
+import type { WordBoundary, Gesture } from "../types";
 
 /**
  * Programatik SVG karakter avatarı.
  *
- * 540×540 viewBox kullanır. Animasyonlar:
- *  - Idle head bob (sinüs)
- *  - Eye blink (her ~2.5sn)
- *  - Mouth open/close (talking simülasyonu — replik boyunca sürekli)
- *  - Emotion bazlı modifier (kaş açısı, kafa eğilimi)
+ * Animasyon kaynakları:
+ *  - audioAmplitudes: gerçek ses amplitude → ağız açıklığı (en doğru lip-sync)
+ *  - wordBoundaries: yedek lip-sync (amplitude yoksa)
+ *  - emotion: kaş + kafa eğimi + bob hızı
+ *  - gesture: nod/shake/laugh/raise-fist gibi vücut hareketleri
+ *  - slideIn: sahneye giriş yönü (entry animation)
  */
 
 export interface CharacterAvatarProps {
   name: string;
   emotion?: string;
-  /** Konuşma animasyonu aktif olsun mu (yoksa kapalı ağız) */
+  gesture?: Gesture;
   talking?: boolean;
-  /** Kelime sınırları (varsa ağız hareketi bunlara göre senkron). */
   wordBoundaries?: WordBoundary[];
+  audioAmplitudes?: number[];
+  /** Sahneye giriş yönü: "left", "right", veya "none" */
+  slideIn?: "left" | "right" | "none";
 }
 
 const SIZE = 540;
@@ -30,85 +33,117 @@ const SIZE = 540;
 export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
   name,
   emotion = "sakin",
+  gesture,
   talking = true,
   wordBoundaries,
+  audioAmplitudes,
+  slideIn = "none",
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const features = CHARACTER_FEATURES[name] || DEFAULT_FEATURES;
   const currentMs = (frame / fps) * 1000;
 
-  // --- Animasyonlar ---
-  // Head bob (yumuşak sinüs)
-  const bobAmplitude = emotion === "hararetli" ? 12 : 6;
-  const bobFrequency = emotion === "hararetli" ? 0.18 : 0.08;
-  const bobY = Math.sin(frame * bobFrequency) * bobAmplitude;
+  // --- Entry slide-in ---
+  const slideProgress = spring({ frame, fps, config: { damping: 14, stiffness: 90 } });
+  const slideOffset = slideIn === "left"
+    ? interpolate(slideProgress, [0, 1], [-380, 0])
+    : slideIn === "right"
+      ? interpolate(slideProgress, [0, 1], [380, 0])
+      : 0;
+  const entryOpacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
 
-  // Head tilt - emotion bazlı
-  const tilt = (
+  // --- Head bob (yumuşak sinüs + gesture etkisi) ---
+  const baseBobAmp = emotion === "hararetli" ? 12 : 6;
+  const baseBobFreq = emotion === "hararetli" ? 0.18 : 0.08;
+  let bobY = Math.sin(frame * baseBobFreq) * baseBobAmp;
+  let tilt = (
     emotion === "dramatik" ? -3 :
     emotion === "hüzünlü" ? 4 :
     emotion === "alaycı" ? -5 :
     0
   );
 
-  // Eye blink (frame cycle: 75 frame = 2.5sn @ 30fps)
+  // --- Gesture overrides ---
+  if (gesture === "nod") {
+    bobY = Math.sin(frame * 0.35) * 18;
+  } else if (gesture === "shake") {
+    tilt = Math.sin(frame * 0.45) * 12;
+  } else if (gesture === "laugh") {
+    bobY = Math.sin(frame * 0.55) * 14;
+    tilt = Math.sin(frame * 0.4) * 4;
+  } else if (gesture === "facepalm") {
+    tilt = 18;
+    bobY = 14;
+  } else if (gesture === "raise-fist") {
+    bobY = -6 + Math.sin(frame * 0.35) * 4;
+  } else if (gesture === "shrug") {
+    bobY = -10;
+  }
+
+  // --- Eye blink ---
   const blinkCycle = frame % 75;
   const eyeOpenness = blinkCycle < 3 ? 0.15 : 1.0;
 
-  // Mouth animation — word boundary varsa lip-sync, yoksa generic loop
+  // --- Mouth lip-sync ---
   let mouthOpenness: number;
   if (!talking) {
     mouthOpenness = 0.2;
+  } else if (audioAmplitudes && audioAmplitudes.length > 0) {
+    // EN İYİ: gerçek audio amplitude → mouth openness
+    const ampIdx = Math.min(frame, audioAmplitudes.length - 1);
+    const amp = audioAmplitudes[ampIdx] ?? 0;
+    // Smoothing: ortalama son 3 frame
+    const start = Math.max(0, ampIdx - 2);
+    const recent = audioAmplitudes.slice(start, ampIdx + 1);
+    const smoothed = recent.reduce((a, b) => a + b, 0) / recent.length;
+    mouthOpenness = 0.15 + smoothed * 0.85;
   } else if (wordBoundaries && wordBoundaries.length > 0) {
-    // Aktif kelimeyi bul
+    // YEDEK: word boundary tahmin
     const activeWord = wordBoundaries.find(
       (wb) => currentMs >= wb.start_ms && currentMs < wb.start_ms + wb.duration_ms
     );
     if (activeWord) {
-      // Kelime içinde — ağız hareketi (vokaller arası daha açık-kapalı varyans)
       const wordProgress = (currentMs - activeWord.start_ms) / activeWord.duration_ms;
-      // Kelime başında ve sonunda hafif daha kapalı, ortada daha açık (vowel peak)
       const peak = Math.sin(wordProgress * Math.PI);
-      // Ek olarak hızlı dalgalanma (heceleri taklit)
       const wobble = 0.15 * Math.sin(frame * 0.8);
       mouthOpenness = 0.3 + peak * 0.55 + wobble;
     } else {
-      // Kelimeler arası — kapalı ağız
       mouthOpenness = 0.18;
     }
   } else {
-    // Fallback: generic 8-frame loop (eski davranış)
     const mouthCycle = frame % 8;
     mouthOpenness = mouthCycle < 4 ? 0.7 : 0.3;
   }
 
-  // Eyebrow position (emotion)
+  // Laugh → ağız daha açık
+  if (gesture === "laugh") mouthOpenness = Math.max(mouthOpenness, 0.7);
+  // Facepalm → kapalı ağız
+  if (gesture === "facepalm") mouthOpenness = 0.15;
+
+  // --- Eyebrow emotion ---
   const browLift = (
     emotion === "şaşkın" ? -10 :
     emotion === "dramatik" ? -6 :
     emotion === "sinirli" ? 8 :
     emotion === "hüzünlü" ? 4 :
+    gesture === "facepalm" ? 8 :
     0
   );
 
   return (
-    <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width="100%" height="100%">
+    <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width="100%" height="100%" style={{
+      opacity: entryOpacity,
+      transform: `translateX(${slideOffset}px)`,
+    }}>
       <g transform={`translate(0, ${bobY}) rotate(${tilt} ${SIZE / 2} ${SIZE / 2})`}>
         {/* Boyun */}
         <rect x={230} y={420} width={80} height={80} fill={features.skinTone} />
 
-        {/* Saç (kafa arkası) - başlık altta kalsın */}
         {renderHair(features, "back")}
-
-        {/* Kafa */}
         <ellipse cx={SIZE / 2} cy={260} rx={150} ry={170} fill={features.skinTone} />
-
-        {/* Kulaklar */}
         <ellipse cx={115} cy={260} rx={22} ry={32} fill={features.skinTone} />
         <ellipse cx={425} cy={260} rx={22} ry={32} fill={features.skinTone} />
-
-        {/* Saç (kafa üstü) */}
         {renderHair(features, "front")}
 
         {/* Kaşlar */}
@@ -119,21 +154,28 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
         <Eye cx={220} cy={240} openness={eyeOpenness} />
         <Eye cx={320} cy={240} openness={eyeOpenness} />
 
-        {/* Gözlük */}
         {features.glasses !== "none" && renderGlasses(features.glasses)}
 
-        {/* Burun */}
         <path d={`M ${SIZE / 2 - 8} 260 Q ${SIZE / 2 - 12} 300 ${SIZE / 2} 305 Q ${SIZE / 2 + 12} 300 ${SIZE / 2 + 8} 260`}
               fill="none" stroke={shade(features.skinTone, -20)} strokeWidth={3} />
 
-        {/* Bıyık */}
         {features.mustache !== "none" && renderMustache(features.mustache)}
 
-        {/* Ağız */}
         <Mouth openness={mouthOpenness} emotion={emotion} />
 
-        {/* Sakal */}
         {features.beard !== "none" && renderBeard(features)}
+
+        {/* Gesture overlay: raise-fist */}
+        {gesture === "raise-fist" && (
+          <g>
+            <circle cx={SIZE - 40} cy={SIZE - 100} r={35} fill={features.skinTone} stroke="#000" strokeWidth={3} />
+            <text x={SIZE - 40} y={SIZE - 90} textAnchor="middle" fontSize="40">✊</text>
+          </g>
+        )}
+        {/* Gesture overlay: facepalm */}
+        {gesture === "facepalm" && (
+          <ellipse cx={SIZE / 2} cy={290} rx={120} ry={90} fill={features.skinTone} opacity={0.95} />
+        )}
       </g>
     </svg>
   );
@@ -143,9 +185,7 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
 
 const Eye: React.FC<{ cx: number; cy: number; openness: number }> = ({ cx, cy, openness }) => (
   <g>
-    {/* Beyaz */}
     <ellipse cx={cx} cy={cy} rx={22} ry={18 * openness} fill="#fff" stroke="#222" strokeWidth={2.5} />
-    {/* Iris */}
     {openness > 0.3 && (
       <>
         <circle cx={cx} cy={cy} r={9 * openness} fill="#2a2010" />
@@ -167,25 +207,27 @@ const Eyebrow: React.FC<{ x: number; y: number; color: string; style: string; an
 };
 
 const Mouth: React.FC<{ openness: number; emotion: string }> = ({ openness, emotion }) => {
-  // Smile/frown curvature
   const curveDown = emotion === "hüzünlü" || emotion === "sinirli" ? 10 : 0;
   const curveUp = emotion === "alaycı" ? -10 : 0;
   const cy = 380;
-  const lipOpen = openness * 30; // open: 30 piksel
+  const lipOpen = openness * 30;
+  // Vokal görünümü: ağız genişliği amplitude ile değişsin
+  const mouthWidth = 40 + openness * 8;
   return (
     <g>
-      {/* Üst dudak çizgisi */}
       <path
-        d={`M ${SIZE / 2 - 40} ${cy + curveUp} Q ${SIZE / 2} ${cy - 5 + curveDown + curveUp} ${SIZE / 2 + 40} ${cy + curveUp}`}
+        d={`M ${SIZE / 2 - mouthWidth} ${cy + curveUp} Q ${SIZE / 2} ${cy - 5 + curveDown + curveUp} ${SIZE / 2 + mouthWidth} ${cy + curveUp}`}
         fill="none" stroke="#5a2a1a" strokeWidth={4} strokeLinecap="round"
       />
-      {/* Açık ağız (siyah oval) */}
       {openness > 0.35 && (
-        <ellipse cx={SIZE / 2} cy={cy + lipOpen / 2 + curveDown} rx={28} ry={lipOpen / 2} fill="#3a1010" />
+        <ellipse cx={SIZE / 2} cy={cy + lipOpen / 2 + curveDown} rx={mouthWidth - 12} ry={lipOpen / 2} fill="#3a1010" />
       )}
-      {/* Alt dudak (kapalıysa düz, açıksa daha aşağıda) */}
+      {/* Diş hint - ağız çok açık ise */}
+      {openness > 0.6 && (
+        <rect x={SIZE / 2 - (mouthWidth - 18)} y={cy + curveDown + 2} width={(mouthWidth - 18) * 2} height={4} fill="#fff" opacity={0.7} />
+      )}
       <path
-        d={`M ${SIZE / 2 - 38} ${cy + 5 + curveUp + lipOpen} Q ${SIZE / 2} ${cy + 12 + curveDown + lipOpen} ${SIZE / 2 + 38} ${cy + 5 + curveUp + lipOpen}`}
+        d={`M ${SIZE / 2 - mouthWidth + 2} ${cy + 5 + curveUp + lipOpen} Q ${SIZE / 2} ${cy + 12 + curveDown + lipOpen} ${SIZE / 2 + mouthWidth - 2} ${cy + 5 + curveUp + lipOpen}`}
         fill="none" stroke="#5a2a1a" strokeWidth={4} strokeLinecap="round"
       />
     </g>
@@ -195,7 +237,6 @@ const Mouth: React.FC<{ openness: number; emotion: string }> = ({ openness, emot
 // --- Saç render ---
 function renderHair(f: CharacterFeatures, layer: "back" | "front") {
   if (f.hair === "bald") {
-    // Kel — sadece kafa yan/arkasında hafif kalıntı
     if (layer === "back") {
       return (
         <path d={`M 150 240 Q 150 360 270 380 Q 390 360 390 240`}
@@ -218,7 +259,6 @@ function renderHair(f: CharacterFeatures, layer: "back" | "front") {
       <g>
         <path d={`M 130 220 Q 180 80 270 90 Q 360 80 410 220 Q 370 150 320 155 Q 270 165 220 155 Q 170 150 130 220 Z`}
               fill={f.hairColor} />
-        {/* Wavy texture */}
         <path d={`M 160 180 Q 200 160 230 175 M 230 175 Q 270 155 310 175 M 310 175 Q 340 160 380 180`}
               fill="none" stroke={shade(f.hairColor, -30)} strokeWidth={3} />
       </g>
@@ -291,7 +331,6 @@ function renderBeard(f: CharacterFeatures) {
   );
 }
 
-// Hex shade utility
 function shade(hex: string, amt: number): string {
   const num = parseInt(hex.replace("#", ""), 16);
   const r = Math.max(0, Math.min(255, ((num >> 16) & 255) + amt));
