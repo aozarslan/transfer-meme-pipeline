@@ -31,6 +31,7 @@ export const BreakingNews: React.FC<ScenarioProps> = (props) => {
         const from = cumulative;
         const dur = sceneDurationFrames(scene);
         cumulative += dur;
+        const isLast = idx === props.scenes.length - 1;
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
             <PunchZoomWrapper durationInFrames={dur}>
@@ -38,6 +39,7 @@ export const BreakingNews: React.FC<ScenarioProps> = (props) => {
                 scene={scene}
                 accent={props.color_primary || "#FF3333"}
                 isFirst={idx === 0}
+                isLast={isLast}
                 durationFrames={dur}
               />
             </PunchZoomWrapper>
@@ -55,8 +57,8 @@ export const BreakingNews: React.FC<ScenarioProps> = (props) => {
 };
 
 const BreakingScene: React.FC<{
-  scene: Scene; accent: string; isFirst: boolean; durationFrames: number;
-}> = ({ scene, accent, isFirst, durationFrames }) => {
+  scene: Scene; accent: string; isFirst: boolean; isLast?: boolean; durationFrames: number;
+}> = ({ scene, accent, isFirst, isLast = false, durationFrames }) => {
   const frame = useCurrentFrame();
   const opacity = interpolate(frame, [0, 6], [0, 1], { extrapolateRight: "clamp" });
   const bannerPulse = 0.85 + 0.15 * Math.sin(frame * 0.5);
@@ -122,6 +124,7 @@ const BreakingScene: React.FC<{
           wordBoundaries={scene.word_boundaries}
           accentColor={accent}
           durationFrames={durationFrames}
+          emphasized={isLast}
         />
       </AbsoluteFill>
     </AbsoluteFill>

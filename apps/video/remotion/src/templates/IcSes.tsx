@@ -22,10 +22,11 @@ export const IcSes: React.FC<ScenarioProps> = (props) => {
   let cumulative = 0;
   return (
     <SharedLayout scenario={props} atmosphere="low">
-      {props.scenes.map((scene) => {
+      {props.scenes.map((scene, idx) => {
         const from = cumulative;
         const dur = sceneDurationFrames(scene);
         cumulative += dur;
+        const isLast = idx === props.scenes.length - 1;
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
             <PunchZoomWrapper durationInFrames={dur}>
@@ -33,6 +34,7 @@ export const IcSes: React.FC<ScenarioProps> = (props) => {
                 scene={scene}
                 accent={props.color_primary || "#fff"}
                 durationFrames={dur}
+                emphasized={isLast}
               />
             </PunchZoomWrapper>
             <SceneAudio scene={scene} />
@@ -45,8 +47,8 @@ export const IcSes: React.FC<ScenarioProps> = (props) => {
   );
 };
 
-const IcSesScene: React.FC<{ scene: Scene; accent: string; durationFrames: number }> = ({
-  scene, accent, durationFrames,
+const IcSesScene: React.FC<{ scene: Scene; accent: string; durationFrames: number; emphasized?: boolean }> = ({
+  scene, accent, durationFrames, emphasized = false,
 }) => {
   const frame = useCurrentFrame();
   const fadeIn = interpolate(frame, [0, 14], [0, 1], { extrapolateRight: "clamp" });
@@ -95,6 +97,7 @@ const IcSesScene: React.FC<{ scene: Scene; accent: string; durationFrames: numbe
           wordBoundaries={scene.word_boundaries}
           accentColor={accent}
           durationFrames={durationFrames}
+          emphasized={emphasized}
         />
       </AbsoluteFill>
     </AbsoluteFill>

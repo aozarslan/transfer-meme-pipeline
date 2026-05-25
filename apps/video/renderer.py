@@ -44,6 +44,7 @@ class RenderResult:
     output_path: Path
     duration_seconds: float
     size_mb: float
+    thumbnail_path: Path | None = None
 
 
 def _slug(text: str) -> str:
@@ -56,6 +57,44 @@ def _slug(text: str) -> str:
         .replace("ö", "o").replace("ş", "s").replace("ü", "u")
         .replace(" ", "_")
     )
+
+
+def _trim_audio_silence(audio_path: Path) -> None:
+    """ffmpeg silenceremove ile başlangıç + ortadaki uzun pause'ları kes.
+
+    TTS Türkçe çıktılarında genelde her cümle bitiminde 300-500ms boşluk olur.
+    Bunları 100ms'e indirip videonun temposunu hızlandırır.
+    """
+    if not audio_path.exists():
+        return
+    tmp = audio_path.with_suffix(".trim.mp3")
+    try:
+        result = subprocess.run(
+            [
+                "ffmpeg", "-y", "-v", "error", "-i", str(audio_path),
+                "-af",
+                # 1. start_periods=1 → baştaki sessizliği kes
+                # 2. stop_periods=-1 → her sessizlik bölgesini kes
+                # 3. stop_duration=0.18 → 180ms+ pause'ları 100ms'e düşür
+                # 4. stop_threshold=-35dB → -35dB altı sessizlik say
+                "silenceremove=start_periods=1:start_duration=0.05:start_threshold=-40dB:"
+                "stop_periods=-1:stop_duration=0.18:stop_threshold=-35dB",
+                "-ar", "44100", "-b:a", "128k",
+                str(tmp),
+            ],
+            capture_output=True, text=True, timeout=15,
+        )
+        if result.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1024:
+            # Sadece dosya küçüldüyse değiştir (içerik bozulmadığından emin ol)
+            old_size = audio_path.stat().st_size
+            new_size = tmp.stat().st_size
+            if new_size < old_size and new_size > old_size * 0.4:
+                tmp.replace(audio_path)
+            else:
+                tmp.unlink()
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        if tmp.exists():
+            tmp.unlink()
 
 
 def _normalize_audio_loudness(audio_path: Path) -> None:
@@ -192,9 +231,11 @@ def _generate_scene_audio(scenes: list[dict], remotion_dir: Path) -> list[dict]:
             continue
 
         tts = synthesize(dialog, scene.get("character"))
-        # Audio loudness normalize (karakter arası ses seviyesi farkı için)
-        # Idempotent — TTS yeni üretildiyse normalize, cache'liyse skip
+        # Audio processing (sadece yeni üretilenler için, cached'i tekrar işleme)
         if not tts.cached:
+            # 1. Silence trim → tempo
+            _trim_audio_silence(tts.output_path)
+            # 2. Loudness normalize → karakter arası tutarlılık
             _normalize_audio_loudness(tts.output_path)
         # public/audio/'a kopyala (Remotion bu klasörü serve ediyor)
         local_name = tts.output_path.name
@@ -332,8 +373,48 @@ def render_scenario(scenario: Scenario, session: Session, *, output_name: str | 
     size_mb = output_path.stat().st_size / (1024 * 1024)
     duration = sum(s.get("duration_ms", 0) for s in props["scenes"]) / 1000.0
 
+    # Thumbnail oluştur (ortadan bir frame)
+    thumb_path = _generate_thumbnail(output_path, duration)
+
     log.info(
         f"[bold green]✓ Render tamam[/] "
         f"{output_path.name} ({size_mb:.1f} MB, {duration:.1f}s)"
     )
-    return RenderResult(output_path=output_path, duration_seconds=duration, size_mb=size_mb)
+    return RenderResult(
+        output_path=output_path,
+        duration_seconds=duration,
+        size_mb=size_mb,
+        thumbnail_path=thumb_path,
+    )
+
+
+def _generate_thumbnail(video_path: Path, duration_s: float) -> Path | None:
+    """Video'dan thumbnail çıkar — orta frame, 320x568 (9:16 oran).
+
+    Thumbnail: data/output/thumbnails/<video_name>.jpg
+    """
+    thumbs_dir = video_path.parent / "thumbnails"
+    thumbs_dir.mkdir(parents=True, exist_ok=True)
+    thumb = thumbs_dir / f"{video_path.stem}.jpg"
+
+    # Orta noktadan biraz sonrası — atmosphere stabilize olmuş
+    seek_s = max(2.0, min(duration_s * 0.4, duration_s - 1))
+
+    try:
+        result = subprocess.run(
+            [
+                "ffmpeg", "-y", "-v", "error",
+                "-ss", str(seek_s),
+                "-i", str(video_path),
+                "-frames:v", "1",
+                "-vf", "scale=320:568",
+                "-q:v", "2",
+                str(thumb),
+            ],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0 and thumb.exists():
+            return thumb
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        pass
+    return None

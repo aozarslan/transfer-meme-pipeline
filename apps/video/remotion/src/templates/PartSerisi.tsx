@@ -122,6 +122,7 @@ const PartScene: React.FC<{
           wordBoundaries={scene.word_boundaries}
           accentColor={accent}
           durationFrames={durationFrames}
+          emphasized={isLast}
         />
       </AbsoluteFill>
 

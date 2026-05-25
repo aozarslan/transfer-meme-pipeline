@@ -155,6 +155,27 @@ export const api = {
     status: () => request<RenderQueueStatus>(`/render-queue/status`),
   },
 
+  settings: {
+    get: () => request<{
+      environment: string;
+      humor_level: number;
+      openai_model: string;
+      openai_model_fallback: string;
+      has_openai: boolean;
+      has_anthropic: boolean;
+      has_elevenlabs: boolean;
+      has_flux: boolean;
+      has_twitter: boolean;
+      elevenlabs_model: string;
+      log_level: string;
+    }>(`/settings`),
+    update: (patch: { humor_level?: number }) =>
+      request<{ humor_level: number }>(`/settings`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+  },
+
   scenarios: {
     list: (params?: { status?: string; template?: string; limit?: number; offset?: number }) => {
       const q = new URLSearchParams();
@@ -170,6 +191,11 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ news_id, template }),
       }),
+    multiShot: (news_id: number, templates?: string[]) =>
+      request<{ scenarios: ScenarioItem[]; errors: string[]; total: number }>(
+        `/scenarios/multi-shot`,
+        { method: "POST", body: JSON.stringify({ news_id, templates }) }
+      ),
     updateStatus: (id: number, status: "draft" | "approved" | "rejected" | "produced") =>
       request<ScenarioItem>(`/scenarios/${id}`, {
         method: "PATCH",
@@ -188,6 +214,7 @@ export const api = {
     render: (id: number) =>
       request<{ status: string }>(`/scenarios/${id}/render`, { method: "POST" }),
     videoUrl: (id: number) => `${API_BASE}/scenarios/${id}/video`,
+    thumbnailUrl: (id: number) => `${API_BASE}/scenarios/${id}/thumbnail`,
   },
 
   clubs: { list: () => request<Club[]>(`/clubs`) },

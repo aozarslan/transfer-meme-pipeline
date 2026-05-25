@@ -383,6 +383,22 @@ def _video_path_for(scenario_id: int) -> Path:
     return output_dir / f"scenario_{scenario_id}.mp4"
 
 
+def _thumbnail_path_for(scenario_id: int) -> Path | None:
+    """Senaryo videosu için thumbnail dosyası bul."""
+    video = _video_path_for(scenario_id)
+    if not video.exists():
+        return None
+    # symlink'i takip et
+    real_video = video.resolve()
+    thumbs_dir = real_video.parent / "thumbnails"
+    candidates = list(thumbs_dir.glob(f"{real_video.stem}.jpg"))
+    if candidates:
+        return candidates[0]
+    # Eski formatla da bak
+    alt = thumbs_dir / f"scenario_{scenario_id}.jpg"
+    return alt if alt.exists() else None
+
+
 @app.get("/api/scenarios")
 def list_scenarios(
     status: str | None = None,
@@ -424,6 +440,15 @@ def get_scenario(scenario_id: int) -> ScenarioOut:
         return ScenarioOut.from_orm(sc, video_path=video)
 
 
+@app.get("/api/scenarios/{scenario_id}/thumbnail")
+def get_thumbnail(scenario_id: int):
+    """Senaryo video'sunun thumbnail jpg'si."""
+    thumb = _thumbnail_path_for(scenario_id)
+    if not thumb or not thumb.exists():
+        raise HTTPException(404, "Thumbnail yok")
+    return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=300"})
+
+
 @app.post("/api/scenarios/generate")
 def post_generate(req: GenerateRequest) -> ScenarioOut:
     with session_scope() as s:
@@ -438,6 +463,45 @@ def post_generate(req: GenerateRequest) -> ScenarioOut:
             log.exception("Senaryo üretim hatası")
             raise HTTPException(500, f"Üretim hatası: {exc}")
         return ScenarioOut.from_orm(result.scenario)
+
+
+class MultiShotRequest(BaseModel):
+    news_id: int
+    templates: list[Literal[
+        "breaking_news", "kulup_toplantisi", "ic_ses", "taraftar_reaksiyon", "part_serisi"
+    ]] | None = None  # None → 3 default şablon seç
+
+
+@app.post("/api/scenarios/multi-shot")
+def post_multi_shot(req: MultiShotRequest) -> dict:
+    """Bir haberden N farklı şablonda paralel senaryo üret.
+
+    Sonuç: 3 varyant senaryo. Kullanıcı en iyisini seçer.
+    """
+    DEFAULT_TEMPLATES = ["breaking_news", "kulup_toplantisi", "taraftar_reaksiyon"]
+    templates = req.templates or DEFAULT_TEMPLATES
+
+    with session_scope() as s:
+        news = s.get(News, req.news_id)
+        if not news:
+            raise HTTPException(404, "Haber bulunamadı")
+
+        results: list[ScenarioOut] = []
+        errors: list[str] = []
+        for tmpl_name in templates:
+            try:
+                tmpl = ScenarioTemplate(tmpl_name)
+                result = generate_scenario(news, s, template=tmpl)
+                results.append(ScenarioOut.from_orm(result.scenario))
+            except Exception as exc:
+                log.warning(f"Multi-shot {tmpl_name} hatası: {exc}")
+                errors.append(f"{tmpl_name}: {str(exc)[:100]}")
+
+        return {
+            "scenarios": results,
+            "errors": errors,
+            "total": len(results),
+        }
 
 
 @app.patch("/api/scenarios/{scenario_id}")
@@ -945,6 +1009,41 @@ def get_character_image(character_id: int):
             raise HTTPException(404, "Dosya bulunamadı")
         media = "image/png" if p.suffix == ".png" else "image/jpeg" if p.suffix == ".jpg" else "image/webp"
         return FileResponse(p, media_type=media)
+
+
+@app.get("/api/settings")
+def get_settings() -> dict:
+    """Mevcut sistem ayarları + provider durumu (read-only çoğu)."""
+    return {
+        "environment": settings.environment,
+        "humor_level": settings.humor_level,
+        "openai_model": settings.openai_model,
+        "openai_model_fallback": settings.openai_model_fallback,
+        "has_openai": settings.has_openai,
+        "has_anthropic": bool(settings.anthropic_api_key),
+        "has_elevenlabs": bool(settings.elevenlabs_api_key),
+        "has_flux": bool(settings.flux_api_key),
+        "has_twitter": settings.has_twitter,
+        "elevenlabs_model": settings.elevenlabs_model,
+        "log_level": settings.log_level,
+    }
+
+
+class SettingsPatchRequest(BaseModel):
+    humor_level: int | None = Field(default=None, ge=1, le=10)
+
+
+@app.patch("/api/settings")
+def patch_settings(req: SettingsPatchRequest) -> dict:
+    """In-memory settings güncelle. humor_level scenario prompt'a yansır.
+
+    NOT: bu değişiklik server restart'ta geri sıfırlanır (.env'i değiştirmez).
+    """
+    if req.humor_level is not None:
+        # Pydantic Settings runtime'da değiştir
+        object.__setattr__(settings, "humor_level", req.humor_level)
+        log.info(f"humor_level → {req.humor_level}")
+    return get_settings()
 
 
 @app.get("/")

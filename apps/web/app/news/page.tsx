@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search, Sparkles, ExternalLink, RefreshCcw, Flame, Zap } from "lucide-react";
+import { Search, Sparkles, ExternalLink, RefreshCcw, Flame, Zap, Copy } from "lucide-react";
 import { api, type NewsItem } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 
@@ -14,6 +14,7 @@ export default function NewsPage() {
   const [onlyTransfers, setOnlyTransfers] = useState(false);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState<number | null>(null);
+  const [multiShotting, setMultiShotting] = useState<number | null>(null);
   const [scoring, setScoring] = useState<number | null>(null);
   const [scoringAll, setScoringAll] = useState(false);
 
@@ -49,6 +50,21 @@ export default function NewsPage() {
       alert("Senaryo üretilemedi: " + (e as Error).message);
     } finally {
       setGenerating(null);
+    }
+  };
+
+  const multiShot = async (newsId: number) => {
+    setMultiShotting(newsId);
+    try {
+      const result = await api.scenarios.multiShot(newsId);
+      if (result.errors.length > 0) {
+        alert(`${result.total} varyant üretildi, ${result.errors.length} hata:\n` + result.errors.join("\n"));
+      }
+      window.location.href = "/scenarios?status=draft";
+    } catch (e) {
+      alert("Multi-shot üretilemedi: " + (e as Error).message);
+    } finally {
+      setMultiShotting(null);
     }
   };
 
@@ -162,8 +178,10 @@ export default function NewsPage() {
               key={n.id}
               n={n}
               onGenerate={() => generate(n.id)}
+              onMultiShot={() => multiShot(n.id)}
               onScore={() => scoreOne(n.id)}
               generating={generating === n.id}
+              multiShotting={multiShotting === n.id}
               scoring={scoring === n.id}
             />
           ))}
@@ -174,12 +192,14 @@ export default function NewsPage() {
 }
 
 function NewsRow({
-  n, onGenerate, onScore, generating, scoring,
+  n, onGenerate, onMultiShot, onScore, generating, multiShotting, scoring,
 }: {
   n: NewsItem;
   onGenerate: () => void;
+  onMultiShot: () => void;
   onScore: () => void;
   generating: boolean;
+  multiShotting: boolean;
   scoring: boolean;
 }) {
   const score = n.viral_score;
@@ -242,14 +262,25 @@ function NewsRow({
         </a>
       )}
 
-      <button
-        onClick={onGenerate}
-        disabled={generating}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black text-sm font-semibold disabled:opacity-50"
-      >
-        <Sparkles className={generating ? "w-4 h-4 spin" : "w-4 h-4"} />
-        {generating ? "..." : "Senaryo"}
-      </button>
+      <div className="flex items-center gap-1.5">
+        <button
+          onClick={onMultiShot}
+          disabled={multiShotting || generating}
+          title="3 farklı şablonda paralel senaryo üret"
+          className="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 text-xs font-semibold disabled:opacity-50"
+        >
+          <Copy className={multiShotting ? "w-3.5 h-3.5 spin" : "w-3.5 h-3.5"} />
+          {multiShotting ? "..." : "3x"}
+        </button>
+        <button
+          onClick={onGenerate}
+          disabled={generating || multiShotting}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black text-sm font-semibold disabled:opacity-50"
+        >
+          <Sparkles className={generating ? "w-4 h-4 spin" : "w-4 h-4"} />
+          {generating ? "..." : "Senaryo"}
+        </button>
+      </div>
     </div>
   );
 }

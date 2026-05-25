@@ -240,28 +240,166 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
             </div>
           )}
 
-          {/* Personality (read-only) */}
-          {character.personality && (
-            <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-2">
-                Kişilik
-              </h3>
-              <p className="text-sm leading-relaxed">{character.personality}</p>
-              {character.catchphrases && character.catchphrases.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {character.catchphrases.map((c, i) => (
-                    <span key={i} className="text-xs px-2 py-0.5 rounded bg-[var(--color-surface-2)] italic text-[var(--color-text-muted)]">
-                      "{c}"
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          {/* Personality (editable) */}
+          <PersonalityEditor character={character} onUpdate={(c) => setCharacter(c)} />
         </div>
       </div>
     </div>
   );
+}
+
+// --- Kişilik / Catchphrase editor ---
+function PersonalityEditor({
+  character, onUpdate,
+}: {
+  character: Character;
+  onUpdate: (c: Character) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [personality, setPersonality] = useState(character.personality || "");
+  const [catchphrases, setCatchphrases] = useState<string[]>(character.catchphrases || []);
+  const [newPhrase, setNewPhrase] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+
+  const start = () => {
+    setPersonality(character.personality || "");
+    setCatchphrases(character.catchphrases || []);
+    setNewPhrase("");
+    setEditing(true);
+  };
+  const cancel = () => setEditing(false);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const updated = await api.characters.update(charIdFromCharacter(character), {
+        personality,
+        catchphrases,
+      });
+      onUpdate(updated);
+      setSavedAt(Date.now());
+      setTimeout(() => setSavedAt(null), 3000);
+      setEditing(false);
+    } catch (e) {
+      alert("Kaydedilemedi: " + (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addPhrase = () => {
+    const trimmed = newPhrase.trim();
+    if (!trimmed) return;
+    setCatchphrases([...catchphrases, trimmed]);
+    setNewPhrase("");
+  };
+
+  const removePhrase = (idx: number) => {
+    setCatchphrases(catchphrases.filter((_, i) => i !== idx));
+  };
+
+  const justSaved = savedAt !== null && Date.now() - savedAt < 3000;
+
+  return (
+    <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
+          Kişilik
+        </h3>
+        {!editing ? (
+          <button
+            onClick={start}
+            className="text-xs text-[var(--color-accent)] hover:underline font-semibold"
+          >
+            Düzenle
+          </button>
+        ) : (
+          <div className="flex items-center gap-1">
+            <button onClick={cancel} disabled={saving} className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)] px-2 py-1">
+              İptal
+            </button>
+            <button
+              onClick={save}
+              disabled={saving}
+              className={
+                "text-xs font-semibold px-3 py-1 rounded disabled:opacity-50 " +
+                (justSaved ? "bg-[var(--color-success)] text-white" : "bg-[var(--color-success)] hover:opacity-90 text-white")
+              }
+            >
+              {saving ? "..." : justSaved ? "✓" : "Kaydet"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {editing ? (
+        <>
+          <textarea
+            value={personality}
+            onChange={(e) => setPersonality(e.target.value)}
+            rows={5}
+            placeholder="Karakterin kişiliği — sesi, mizacı, tipik konuşma kalıbı..."
+            className="w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm focus:border-[var(--color-accent)] focus:outline-none resize-none"
+          />
+          <div className="mt-3">
+            <div className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)] mb-1">
+              Sık kullandığı sözler
+            </div>
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {catchphrases.map((c, i) => (
+                <span key={i} className="text-xs px-2 py-1 rounded bg-[var(--color-surface-2)] italic flex items-center gap-1">
+                  "{c}"
+                  <button
+                    onClick={() => removePhrase(i)}
+                    className="text-[var(--color-danger)] hover:bg-[var(--color-danger)]/15 rounded px-1"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="flex gap-1">
+              <input
+                type="text"
+                value={newPhrase}
+                onChange={(e) => setNewPhrase(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addPhrase())}
+                placeholder="Yeni söz ekle..."
+                className="flex-1 bg-[var(--color-bg)] border border-[var(--color-border)] rounded px-2 py-1 text-xs focus:border-[var(--color-accent)] focus:outline-none"
+              />
+              <button
+                onClick={addPhrase}
+                disabled={!newPhrase.trim()}
+                className="px-3 py-1 rounded text-xs bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black font-semibold disabled:opacity-50"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          {character.personality && (
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">{character.personality}</p>
+          )}
+          {character.catchphrases && character.catchphrases.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {character.catchphrases.map((c, i) => (
+                <span key={i} className="text-xs px-2 py-0.5 rounded bg-[var(--color-surface-2)] italic text-[var(--color-text-muted)]">
+                  "{c}"
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function charIdFromCharacter(c: Character): number {
+  return c.id;
 }
 
 // --- Image + Mouth Box Overlay ---

@@ -37,11 +37,12 @@ export const KulupToplantisi: React.FC<ScenarioProps> = (props) => {
     <SharedLayout scenario={props}>
       <SfxCrowd atFrame={0} volume={0.12} durationFrames={totalFrames} />
 
-      {props.scenes.map((scene) => {
+      {props.scenes.map((scene, idx) => {
         const from = cumulative;
         const dur = sceneDurationFrames(scene);
         cumulative += dur;
         const speakingLeft = scene.character === charA;
+        const isLast = idx === props.scenes.length - 1;
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
             <PunchZoomWrapper durationInFrames={dur}>
@@ -52,6 +53,7 @@ export const KulupToplantisi: React.FC<ScenarioProps> = (props) => {
                 characterRight={charB}
                 speakingLeft={speakingLeft}
                 durationFrames={dur}
+                emphasized={isLast}
               />
             </PunchZoomWrapper>
             <AutoMockReaction scene={scene} sceneDurationFrames={dur} />
@@ -69,7 +71,8 @@ const ToplantiScene: React.FC<{
   scene: Scene; accent: string;
   characterLeft: string; characterRight: string;
   speakingLeft: boolean; durationFrames: number;
-}> = ({ scene, accent, characterLeft, characterRight, speakingLeft, durationFrames }) => {
+  emphasized?: boolean;
+}> = ({ scene, accent, characterLeft, characterRight, speakingLeft, durationFrames, emphasized = false }) => {
   const frame = useCurrentFrame();
   const fadeIn = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
 
@@ -149,6 +152,7 @@ const ToplantiScene: React.FC<{
             wordBoundaries={scene.word_boundaries}
             accentColor={accent}
             durationFrames={durationFrames}
+            emphasized={emphasized}
           />
         </div>
       </AbsoluteFill>

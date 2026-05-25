@@ -8,6 +8,7 @@ import {
   Clapperboard,
   Users,
   Activity,
+  Settings,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -16,6 +17,7 @@ const NAV = [
   { href: "/news", label: "Haberler", icon: Newspaper },
   { href: "/scenarios", label: "Senaryolar", icon: Clapperboard },
   { href: "/clubs", label: "Kulüpler", icon: Users },
+  { href: "/settings", label: "Ayarlar", icon: Settings },
 ];
 
 export function Sidebar() {

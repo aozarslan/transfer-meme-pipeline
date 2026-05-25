@@ -17,6 +17,8 @@ import {
   XCircle,
   LayoutGrid,
   List,
+  ChevronUp,
+  ChevronDown,
 } from "lucide-react";
 import {
   api,
@@ -138,6 +140,17 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
       ...s,
       scene_id: i + 1,
     })));
+  };
+
+  const moveScene = (idx: number, dir: -1 | 1) => {
+    setEditScenes((prev) => {
+      const newIdx = idx + dir;
+      if (newIdx < 0 || newIdx >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[newIdx]] = [next[newIdx], next[idx]];
+      // scene_id'leri yeniden numarala
+      return next.map((s, i) => ({ ...s, scene_id: i + 1 }));
+    });
   };
 
   const addScene = () => {
@@ -272,8 +285,10 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
                 idx={idx}
                 scene={sc}
                 characters={characters}
+                totalScenes={editScenes.length}
                 onChange={(patch) => updateScene(idx, patch)}
                 onDelete={() => deleteScene(idx)}
+                onMove={(dir) => moveScene(idx, dir)}
               />
             ))
           ) : viewMode === "list" ? (
@@ -469,14 +484,18 @@ function SceneEditCard({
   idx,
   scene,
   characters,
+  totalScenes,
   onChange,
   onDelete,
+  onMove,
 }: {
   idx: number;
   scene: Scene;
   characters: Character[];
+  totalScenes: number;
   onChange: (patch: Partial<Scene>) => void;
   onDelete: () => void;
+  onMove: (dir: -1 | 1) => void;
 }) {
   return (
     <div className="p-4 rounded-xl bg-[var(--color-surface)] border-2 border-[var(--color-accent)]/30">
@@ -495,6 +514,24 @@ function SceneEditCard({
             </option>
           ))}
         </select>
+        <div className="flex flex-col">
+          <button
+            onClick={() => onMove(-1)}
+            disabled={idx === 0}
+            className="p-0.5 rounded text-[var(--color-text-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)] disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Yukarı taşı"
+          >
+            <ChevronUp className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => onMove(1)}
+            disabled={idx === totalScenes - 1}
+            className="p-0.5 rounded text-[var(--color-text-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)] disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Aşağı taşı"
+          >
+            <ChevronDown className="w-4 h-4" />
+          </button>
+        </div>
         <button
           onClick={onDelete}
           className="p-1.5 rounded-lg text-[var(--color-danger)] hover:bg-[var(--color-danger)]/15"

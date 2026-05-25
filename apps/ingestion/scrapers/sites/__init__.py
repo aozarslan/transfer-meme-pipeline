@@ -6,12 +6,13 @@
 from __future__ import annotations
 
 from apps.ingestion.scrapers.html import HTMLScraper
+from apps.ingestion.scrapers.sites.fotomac import FotomacScraper
+from apps.ingestion.scrapers.sites.neospor import NeoSporScraper
 
 # Site adı (Source.name) → Scraper sınıfı
 SITE_SCRAPERS: dict[str, type[HTMLScraper]] = {
-    # "NeoSpor": NeoSporScraper,
-    # "Fotomaç": FotomacScraper,
-    # "Vole": VoleScraper,
+    "Fotomaç": FotomacScraper,
+    "NeoSpor": NeoSporScraper,
 }
 
 

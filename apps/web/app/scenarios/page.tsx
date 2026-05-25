@@ -199,14 +199,32 @@ export default function ScenariosPage() {
             <Link
               key={s.id}
               href={`/scenarios/${s.id}`}
-              className="block rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 hover:border-[var(--color-accent)] transition-colors"
+              className="block rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden hover:border-[var(--color-accent)] transition-colors"
             >
+              {/* Thumbnail veya placeholder */}
+              {s.has_video && (
+                <div className="relative aspect-[3/2] bg-black overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={api.scenarios.thumbnailUrl(s.id)}
+                    alt={s.title}
+                    className="absolute inset-0 w-full h-full object-cover"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                  />
+                  <div className="absolute bottom-2 right-2 bg-black/70 text-white text-xs px-2 py-0.5 rounded">
+                    {s.duration_seconds}s
+                  </div>
+                </div>
+              )}
+              <div className="p-5">
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap mb-1.5">
                     <Badge tone={s.status}>{s.status}</Badge>
                     <Badge>{TEMPLATES[s.template] || s.template}</Badge>
-                    <span className="text-xs text-[var(--color-text-muted)]">{s.duration_seconds}s</span>
+                    {!s.has_video && (
+                      <span className="text-xs text-[var(--color-text-muted)]">{s.duration_seconds}s</span>
+                    )}
                     {s.has_video && (
                       <span className="text-xs flex items-center gap-1 text-[var(--color-success)]">
                         <Film className="w-3 h-3" /> video hazır
@@ -231,6 +249,7 @@ export default function ScenariosPage() {
                     +{s.scenes.length - 6}
                   </div>
                 )}
+              </div>
               </div>
             </Link>
           ))}
