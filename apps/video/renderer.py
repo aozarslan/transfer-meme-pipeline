@@ -117,15 +117,30 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
     scenes = _generate_scene_audio(scenario.scenes or [], remotion_dir)
     total_ms = sum(s.get("duration_ms", 0) for s in scenes)
 
+    # Kulüp müziği var mı? (kullanıcının public/music/<slug>.mp3 koyması bekleniyor)
+    club_slug = _slug(primary_club.name) if primary_club else None
+    bgm_url = None
+    if club_slug:
+        bgm_file = remotion_dir / "public" / "music" / f"{club_slug}.mp3"
+        if bgm_file.exists():
+            bgm_url = f"music/{club_slug}.mp3"
+            log.info(f"[green]BGM bulundu:[/] {bgm_url}")
+        else:
+            log.info(
+                f"[dim]BGM yok (atlanıyor): {bgm_file.relative_to(remotion_dir.parent.parent.parent)}[/]"
+            )
+
     return {
         "title": scenario.title,
         "duration_seconds": round(total_ms / 1000),
         "scenes": scenes,
         "caption": _try_field(scenario.raw_response, "caption"),
         "hashtags": _try_field(scenario.raw_response, "hashtags") or [],
-        "club_slug": _slug(primary_club.name) if primary_club else None,
+        "club_slug": club_slug,
         "color_primary": primary_club.color_primary if primary_club else None,
         "color_secondary": primary_club.color_secondary if primary_club else None,
+        "bgm_url": bgm_url,
+        "bgm_volume": 0.08,  # ~-22 dB ducking
     }
 
 

@@ -31,6 +31,11 @@ export const TaraftarReaksiyon: React.FC<ScenarioProps> = (props) => {
         </AbsoluteFill>
       )}
 
+      {/* Arka fon müziği (ducking ile) — sadece BGM dosyası varsa */}
+      {props.bgm_url && (
+        <Audio src={staticFile(props.bgm_url)} volume={props.bgm_volume ?? 0.08} loop />
+      )}
+
       {/* Karanlık gradient overlay - okunabilirlik için */}
       <AbsoluteFill style={{
         background: "linear-gradient(180deg, rgba(0,0,0,0.0) 50%, rgba(0,0,0,0.6) 100%)",

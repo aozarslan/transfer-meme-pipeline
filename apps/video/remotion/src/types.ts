@@ -27,4 +27,8 @@ export type ScenarioProps = {
   /** Kulübün ana ve ikincil renkleri (caption styling için) */
   color_primary?: string;
   color_secondary?: string;
+  /** Arka fon müzik dosyası yolu (örn. "music/galatasaray.mp3") */
+  bgm_url?: string;
+  /** BGM ses seviyesi (0-1, default 0.08 = ~-22dB ducking) */
+  bgm_volume?: number;
 };
