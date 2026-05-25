@@ -44,13 +44,21 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   const { fps } = useVideoConfig();
   const currentMs = (frame / fps) * 1000;
 
-  // --- Entry slide ---
-  const slideProgress = spring({ frame, fps, config: { damping: 14, stiffness: 90 } });
+  // --- Entry walking animation ---
+  // Karakter sahneye yürüyerek girer: spring translate + footstep bob (alternating)
+  const walkProgress = spring({ frame, fps, config: { damping: 14, stiffness: 70 } });
   const slideOffset = slideIn === "left"
-    ? interpolate(slideProgress, [0, 1], [-380, 0])
+    ? interpolate(walkProgress, [0, 1], [-480, 0])
     : slideIn === "right"
-      ? interpolate(slideProgress, [0, 1], [380, 0])
+      ? interpolate(walkProgress, [0, 1], [480, 0])
       : 0;
+  // Footstep bob — sadece walking sırasında (ilk 16 frame)
+  const walkingActive = slideIn !== "none" && frame < 16;
+  const footstepBob = walkingActive ? Math.abs(Math.sin(frame * 0.6)) * -8 : 0;
+  // Yürüme sırasında hafif eğim (sağa yürürken sol, sola yürürken sağ)
+  const walkTilt = walkingActive
+    ? (slideIn === "left" ? 2 : slideIn === "right" ? -2 : 0) * (1 - walkProgress)
+    : 0;
   const entryOpacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
 
   // --- Ken Burns: yavaş zoom + hafif pan sahne boyunca ---
@@ -121,7 +129,7 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
       width: "100%",
       height: "100%",
       opacity: entryOpacity,
-      transform: `translateX(${slideOffset}px)`,
+      transform: `translateX(${slideOffset}px) translateY(${footstepBob}px) rotate(${walkTilt}deg)`,
     }}>
       {/* Glow halo arkada — kulüp rengi nefes alıyor */}
       <AbsoluteFill style={{

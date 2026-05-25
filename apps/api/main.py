@@ -34,7 +34,7 @@ from apps.ingestion.runner import run_ingestion
 from apps.scenario.generator import generate_scenario
 from apps.scenario.scorer import score_news_and_save
 from apps.video.renderer import render_scenario
-from apps.visual import generate_character_image
+from apps.visual import detect_mouth_box, generate_character_image
 from shared.config import DATA_DIR, settings
 from shared.db.base import session_scope
 from shared.db.models import (
@@ -777,7 +777,13 @@ def generate_missing_images(background: BackgroundTasks) -> dict:
                 try:
                     out_path = generate_character_image(c)
                     c.image_url = f"character_images/{out_path.name}"
-                    if not c.mouth_box:
+                    # Otomatik ağız tespit — DALL-E sonrası direkt çağrı
+                    detected = detect_mouth_box(out_path)
+                    if detected:
+                        c.mouth_box = detected
+                        from sqlalchemy.orm.attributes import flag_modified
+                        flag_modified(c, "mouth_box")
+                    elif not c.mouth_box:
                         c.mouth_box = {"x": 0.40, "y": 0.62, "w": 0.20, "h": 0.07}
                     ss.flush()
                     GENERATE_BATCH_STATE["completed"] += 1
@@ -799,7 +805,7 @@ def generate_status() -> dict:
 
 @app.post("/api/characters/{character_id}/generate")
 def generate_character_image_endpoint(character_id: int) -> CharacterOut:
-    """OpenAI DALL-E 3 ile karakter karikatürü üret (~$0.04)."""
+    """OpenAI DALL-E ile karakter karikatürü üret + otomatik ağız tespit (~$0.045)."""
     with session_scope() as s:
         c = s.get(Character, character_id)
         if not c:
@@ -811,8 +817,66 @@ def generate_character_image_endpoint(character_id: int) -> CharacterOut:
             raise HTTPException(500, f"Üretilemedi: {exc}")
 
         c.image_url = f"character_images/{out_path.name}"
-        if not c.mouth_box:
+        # Otomatik ağız tespit (GPT-4o Vision)
+        detected = detect_mouth_box(out_path)
+        if detected:
+            c.mouth_box = detected
+            from sqlalchemy.orm.attributes import flag_modified
+            flag_modified(c, "mouth_box")
+        elif not c.mouth_box:
             c.mouth_box = {"x": 0.40, "y": 0.62, "w": 0.20, "h": 0.07}
+        s.flush()
+        return _character_to_out(c)
+
+
+@app.post("/api/character-batch/detect-mouth-all")
+def detect_mouth_all(background: BackgroundTasks) -> dict:
+    """Tüm resimli karakterler için GPT-4o Vision ile ağız bbox tespit + güncelle."""
+    with session_scope() as s:
+        chars = s.scalars(
+            select(Character).where(Character.image_url.is_not(None))
+        ).all()
+        ids = [c.id for c in chars]
+
+    def _run() -> None:
+        for cid in ids:
+            with session_scope() as ss:
+                c = ss.get(Character, cid)
+                if not c or not c.image_url:
+                    continue
+                img_path = DATA_DIR / c.image_url
+                if not img_path.exists():
+                    continue
+                detected = detect_mouth_box(img_path)
+                if detected:
+                    c.mouth_box = detected
+                    from sqlalchemy.orm.attributes import flag_modified
+                    flag_modified(c, "mouth_box")
+                    ss.flush()
+                    log.info(f"  → {c.name} güncellendi")
+
+    background.add_task(_run)
+    return {"status": "started", "count": len(ids)}
+
+
+@app.post("/api/characters/{character_id}/detect-mouth")
+def detect_mouth_single(character_id: int) -> CharacterOut:
+    """Tek karakter için ağız tespiti yeniden çalıştır."""
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter bulunamadı")
+        if not c.image_url:
+            raise HTTPException(400, "Önce resim yükle veya üret")
+        img_path = DATA_DIR / c.image_url
+        if not img_path.exists():
+            raise HTTPException(404, "Resim dosyası yok")
+        detected = detect_mouth_box(img_path)
+        if not detected:
+            raise HTTPException(500, "Ağız tespit edilemedi (GPT-4o Vision)")
+        c.mouth_box = detected
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(c, "mouth_box")
         s.flush()
         return _character_to_out(c)
 

@@ -14,6 +14,7 @@ import { SharedLayout } from "../components/SharedLayout";
 import { AnimatedCaption } from "../components/AnimatedCaption";
 import { SceneTransition, PunchZoomWrapper } from "../components/SceneTransition";
 import { AutoSceneSfx, SfxCrowd } from "../components/SoundFx";
+import { AutoMockReaction } from "../components/MockingOverlay";
 
 const FPS = 30;
 const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FPS);
@@ -53,6 +54,7 @@ export const KulupToplantisi: React.FC<ScenarioProps> = (props) => {
                 durationFrames={dur}
               />
             </PunchZoomWrapper>
+            <AutoMockReaction scene={scene} sceneDurationFrames={dur} />
             <SceneAudio scene={scene} />
             <AutoSceneSfx scene={scene} />
             <SceneTransition durationInFrames={dur} />

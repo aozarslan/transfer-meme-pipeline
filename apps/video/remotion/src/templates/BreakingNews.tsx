@@ -14,6 +14,8 @@ import { SharedLayout } from "../components/SharedLayout";
 import { AnimatedCaption } from "../components/AnimatedCaption";
 import { SceneTransition, PunchZoomWrapper } from "../components/SceneTransition";
 import { AutoSceneSfx, SfxCrowd } from "../components/SoundFx";
+import { AutoMockReaction, CornerSticker } from "../components/MockingOverlay";
+import { AutoQuickCut } from "../components/QuickCut";
 
 const FPS = 30;
 const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FPS);
@@ -39,6 +41,9 @@ export const BreakingNews: React.FC<ScenarioProps> = (props) => {
                 durationFrames={dur}
               />
             </PunchZoomWrapper>
+            <CornerSticker scene={scene} sceneDurationFrames={dur} />
+            <AutoMockReaction scene={scene} sceneDurationFrames={dur} />
+            <AutoQuickCut scene={scene} sceneDurationFrames={dur} />
             <SceneAudio scene={scene} />
             <AutoSceneSfx scene={scene} />
             <SceneTransition durationInFrames={dur} />

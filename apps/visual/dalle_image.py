@@ -19,6 +19,7 @@ from urllib.parse import quote
 import httpx
 from openai import OpenAI
 
+from apps.visual.mouth_detect import detect_mouth_box
 from shared.config import DATA_DIR, settings
 from shared.db.models import Character
 from shared.utils.logging import get_logger
