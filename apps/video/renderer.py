@@ -25,13 +25,13 @@ REMOTION_DIR = Path(__file__).resolve().parent / "remotion"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "output"
 
 # Şablon → Remotion composition id eşlemesi
+# Henüz implement edilmemiş şablonlar fallback olarak taraftar-reaksiyon kullanır
 COMPOSITION_IDS = {
     ScenarioTemplate.TARAFTAR_REAKSIYON: "taraftar-reaksiyon",
-    # Diğerleri faz 1'in ilerleyen aşamalarında eklenecek
-    # ScenarioTemplate.BREAKING_NEWS: "breaking-news",
-    # ScenarioTemplate.KULUP_TOPLANTISI: "kulup-toplantisi",
-    # ScenarioTemplate.IC_SES: "ic-ses",
-    # ScenarioTemplate.PART_SERISI: "part-serisi",
+    ScenarioTemplate.BREAKING_NEWS: "taraftar-reaksiyon",       # TODO
+    ScenarioTemplate.KULUP_TOPLANTISI: "taraftar-reaksiyon",    # TODO
+    ScenarioTemplate.IC_SES: "taraftar-reaksiyon",              # TODO
+    ScenarioTemplate.PART_SERISI: "taraftar-reaksiyon",         # TODO
 }
 
 
@@ -130,8 +130,21 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
                 f"[dim]BGM yok (atlanıyor): {bgm_file.relative_to(remotion_dir.parent.parent.parent)}[/]"
             )
 
+    # Hook bilgisini raw_response'tan al
+    hook = _try_field(scenario.raw_response, "hook")
+    # Şablon → varsayılan hook label
+    hook_labels = {
+        ScenarioTemplate.BREAKING_NEWS: "SON DAKİKA",
+        ScenarioTemplate.KULUP_TOPLANTISI: "KULÜP TOPLANTISI",
+        ScenarioTemplate.IC_SES: "DÜŞÜNCELER",
+        ScenarioTemplate.TARAFTAR_REAKSIYON: "TARAFTAR DİYOR",
+        ScenarioTemplate.PART_SERISI: "BÖLÜM 1",
+    }
+
     return {
         "title": scenario.title,
+        "hook": hook or scenario.title,
+        "hook_label": hook_labels.get(scenario.template, "SON DAKİKA"),
         "duration_seconds": round(total_ms / 1000),
         "scenes": scenes,
         "caption": _try_field(scenario.raw_response, "caption"),

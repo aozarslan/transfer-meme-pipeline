@@ -1,6 +1,7 @@
 import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame, interpolate, spring, useVideoConfig } from "remotion";
 import type { ScenarioProps, Scene } from "../types";
 import { CharacterAvatar } from "../components/CharacterAvatar";
+import { HookBanner } from "../components/HookBanner";
 
 /**
  * Taraftar Reaksiyon şablonu — Faz 1 MVP versiyonu.
@@ -55,6 +56,13 @@ export const TaraftarReaksiyon: React.FC<ScenarioProps> = (props) => {
           </Sequence>
         );
       })}
+
+      {/* Hook banner (ilk ~2.5s) */}
+      <HookBanner
+        text={props.hook || props.title}
+        label={props.hook_label || "SON DAKİKA"}
+        accentColor={props.color_primary || "#FF2222"}
+      />
 
       {/* Watermark */}
       <AbsoluteFill style={{

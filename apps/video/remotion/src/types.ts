@@ -17,7 +17,10 @@ export type Scene = {
 
 export type ScenarioProps = {
   title: string;
+  /** İlk 2 saniyede gösterilecek "açılış cümlesi". LLM üretir. */
   hook?: string;
+  /** Hook banner üstünde gösterilecek etiket (örn. "SON DAKİKA") */
+  hook_label?: string;
   duration_seconds: number;
   scenes: Scene[];
   caption?: string;
