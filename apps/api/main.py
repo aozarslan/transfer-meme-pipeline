@@ -542,7 +542,9 @@ def get_video(scenario_id: int, request: Request, range: str | None = Header(def
 
     common_headers = {
         "Accept-Ranges": "bytes",
-        "Cache-Control": "public, max-age=0",
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0",
         "Content-Type": "video/mp4",
     }
 

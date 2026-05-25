@@ -43,7 +43,8 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [rendering, setRendering] = useState(false);
-  const [videoBust, setVideoBust] = useState(0);
+  // Mount'ta unique bust → her sayfa yüklenmesinde URL farklı → tarayıcı cache'i bypass et
+  const [videoBust, setVideoBust] = useState(() => Date.now());
 
   // Edit mode state
   const [isEditing, setIsEditing] = useState(false);
