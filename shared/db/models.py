@@ -98,6 +98,8 @@ class News(Base):
     detected_clubs: Mapped[list | None] = mapped_column(JSON, nullable=True)  # ["Fenerbahçe", "Galatasaray"]
     detected_players: Mapped[list | None] = mapped_column(JSON, nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tags: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # ["transfer", "sakatlik", "derbi", "tek_dir", "ic_transfer", "yabanci"] — auto-tag ile dolar
 
     status: Mapped[NewsStatus] = mapped_column(Enum(NewsStatus), default=NewsStatus.PENDING, index=True)
 

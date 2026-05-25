@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Sidebar } from "@/components/Sidebar";
+import { ToastProvider } from "@/components/Toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,10 +12,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="tr">
       <body>
-        <Sidebar />
-        <main className="ml-64 min-h-screen">
-          <div className="max-w-7xl mx-auto px-8 py-8">{children}</div>
-        </main>
+        <ToastProvider>
+          <Sidebar />
+          <main className="ml-64 min-h-screen">
+            <div className="max-w-7xl mx-auto px-8 py-8">{children}</div>
+          </main>
+        </ToastProvider>
       </body>
     </html>
   );

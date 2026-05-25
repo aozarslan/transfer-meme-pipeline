@@ -28,7 +28,7 @@ from fastapi import BackgroundTasks, FastAPI, File, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, desc, func, or_, select
+from sqlalchemy import String, and_, desc, func, or_, select
 
 from apps.ingestion.runner import run_ingestion
 from apps.scenario.generator import generate_scenario
@@ -93,6 +93,7 @@ class NewsOut(BaseModel):
     is_transfer: bool | None = None
     viral_score: float | None = None
     summary: str | None = None
+    tags: list[str] | None = None
 
     @classmethod
     def from_orm(cls, n: News) -> "NewsOut":
@@ -108,6 +109,7 @@ class NewsOut(BaseModel):
             is_transfer=n.is_transfer,
             viral_score=n.viral_score,
             summary=n.summary,
+            tags=n.tags,
         )
 
 
@@ -284,6 +286,7 @@ def list_news(
     status: str | None = None,
     search: str | None = None,
     club: str | None = None,
+    tag: str | None = None,
     sort: Literal["recent", "score"] = "recent",
     only_transfers: bool = False,
     limit: int = Query(50, le=200),
@@ -300,6 +303,9 @@ def list_news(
             query = query.where(News.title.contains(search))
         if club:
             query = query.where(News.title.contains(club))
+        if tag:
+            # JSON contains — SQLite'da LIKE ile token bul
+            query = query.where(News.tags.isnot(None)).where(News.tags.cast(String).contains(f'"{tag}"'))
         if only_transfers:
             query = query.where(News.is_transfer.is_(True))
 
@@ -369,6 +375,32 @@ def score_all_pending(background: BackgroundTasks, limit: int = Query(20, le=100
 
     background.add_task(_run)
     return {"status": "started", "limit": limit}
+
+
+@app.get("/api/news/tags/stats")
+def news_tag_stats() -> dict:
+    """Etiket sayıları (filter chip UI için). Boş etiketleri sayar."""
+    from apps.ingestion.tagger import TAG_LABELS
+
+    counts: dict[str, int] = {k: 0 for k in TAG_LABELS}
+    untagged = 0
+    with session_scope() as s:
+        rows = s.scalars(select(News.tags)).all()
+        for tags in rows:
+            if not tags:
+                untagged += 1
+                continue
+            for t in tags:
+                if t in counts:
+                    counts[t] += 1
+    return {
+        "tags": [
+            {"key": k, "label": TAG_LABELS[k], "count": v}
+            for k, v in sorted(counts.items(), key=lambda kv: -kv[1])
+            if v > 0
+        ],
+        "untagged": untagged,
+    }
 
 
 # ============ Scenarios ============

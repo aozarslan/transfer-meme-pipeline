@@ -38,3 +38,33 @@ html, body {
   to { transform: rotate(360deg); }
 }
 .spin { animation: spin-anim 1s linear infinite; }
+
+@keyframes toast-in {
+  0%   { transform: translateX(120%); opacity: 0; }
+  100% { transform: translateX(0);    opacity: 1; }
+}
+.animate-toast-in { animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg,
+    var(--color-surface) 0%, var(--color-surface-2) 50%, var(--color-surface) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from { transform: translateY(8px); opacity: 0; }
+  to   { transform: translateY(0);   opacity: 1; }
+}
+.animate-fade-up { animation: fade-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Reduced-motion fallback */
+@media (prefers-reduced-motion: reduce) {
+  .animate-toast-in, .animate-fade-up, .shimmer, .pulse-dot, .spin {
+    animation: none !important;
+  }
+}

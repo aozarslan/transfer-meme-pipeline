@@ -16,6 +16,7 @@ from sqlalchemy import select
 
 from apps.ingestion.dedup import is_duplicate
 from apps.ingestion.scrapers.factory import make_scraper
+from apps.ingestion.tagger import tag_news
 from shared.db.base import session_scope
 from shared.db.models import News, NewsStatus, Source
 from shared.utils.logging import get_logger
@@ -91,6 +92,7 @@ def run_ingestion(source_names: list[str] | None = None) -> IngestionSummary:
                     )
                     continue
 
+                tags = tag_news(item.title or "", item.content)
                 news = News(
                     source_id=source.id,
                     external_id=item.external_id,
@@ -99,6 +101,7 @@ def run_ingestion(source_names: list[str] | None = None) -> IngestionSummary:
                     url=item.url,
                     published_at=item.published_at,
                     status=NewsStatus.PENDING,
+                    tags=tags or None,
                 )
                 s.add(news)
                 summary.total_new += 1

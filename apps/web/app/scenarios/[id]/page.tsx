@@ -32,6 +32,7 @@ import {
   TEMPLATES,
 } from "@/lib/api";
 import { Badge } from "@/components/Badge";
+import { useToast } from "@/components/Toast";
 
 const TEMPLATE_LABELS: Record<string, string> = {
   breaking_news: "Breaking News",
@@ -43,6 +44,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
 
 export default function ScenarioDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
+  const toast = useToast();
   const { id } = use(params);
   const scenarioId = parseInt(id, 10);
 
@@ -124,8 +126,9 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
       });
       setScenario(updated);
       setIsEditing(false);
+      toast.show({ kind: "success", title: "Kaydedildi", detail: `${editScenes.length} sahne güncellendi` });
     } catch (e) {
-      alert("Kaydedilemedi: " + (e as Error).message);
+      toast.show({ kind: "error", title: "Kaydedilemedi", detail: (e as Error).message });
     } finally {
       setSaving(false);
     }
@@ -175,6 +178,10 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
     try {
       const updated = await api.scenarios.updateStatus(scenarioId, status);
       setScenario(updated);
+      const label = status === "approved" ? "Onaylandı" : status === "rejected" ? "Reddedildi" : "Taslağa alındı";
+      toast.show({ kind: "success", title: label });
+    } catch (e) {
+      toast.show({ kind: "error", title: "Durum değişmedi", detail: (e as Error).message });
     } finally {
       setUpdating(false);
     }
@@ -182,15 +189,27 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
 
   const triggerRender = async () => {
     setRendering(true);
-    await api.scenarios.render(scenarioId);
+    const tid = toast.show({ kind: "loading", title: "Render başlatıldı", detail: "60-120 sn sürebilir" });
+    try {
+      await api.scenarios.render(scenarioId);
+      toast.dismiss(tid);
+      toast.show({ kind: "info", title: "Kuyruğa eklendi", detail: "Tamamlanınca video alanında görünür" });
+    } catch (e) {
+      toast.dismiss(tid);
+      toast.show({ kind: "error", title: "Render başlatılamadı", detail: (e as Error).message });
+    }
   };
 
   const remix = async (template: string) => {
+    const tid = toast.show({ kind: "loading", title: "Remix üretiliyor...", detail: TEMPLATE_LABELS[template] ?? template });
     try {
       const copy = await api.scenarios.remix(scenarioId, template);
+      toast.dismiss(tid);
+      toast.show({ kind: "success", title: "Remix hazır", detail: "Yeni senaryo açılıyor" });
       router.push(`/scenarios/${copy.id}`);
     } catch (e) {
-      alert("Remix başarısız: " + (e as Error).message);
+      toast.dismiss(tid);
+      toast.show({ kind: "error", title: "Remix başarısız", detail: (e as Error).message });
     }
   };
 
@@ -495,11 +514,15 @@ function StoryboardCard({ scene, characters }: { scene: Scene; characters: Chara
 
 // --- Read-only sahne kartı (audio preview ile) ---
 function SceneViewCard({ scene, scenarioId, sceneIdx }: { scene: Scene; scenarioId: number; sceneIdx: number }) {
+  const toast = useToast();
   const [playing, setPlaying] = useState(false);
   const playAudio = () => {
     const audio = new Audio(api.scenarios.sceneAudioUrl(scenarioId, sceneIdx));
     audio.onended = () => setPlaying(false);
-    audio.onerror = () => { setPlaying(false); alert("Sahne TTS'i yok — render gerekiyor"); };
+    audio.onerror = () => {
+      setPlaying(false);
+      toast.show({ kind: "info", title: "Ses yok", detail: "Önce render edip TTS oluştur." });
+    };
     setPlaying(true);
     audio.play().catch(() => { setPlaying(false); });
   };

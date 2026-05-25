@@ -1,15 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search, Sparkles, ExternalLink, RefreshCcw, Flame, Zap, Copy } from "lucide-react";
-import { api, type NewsItem } from "@/lib/api";
+import { Search, Sparkles, ExternalLink, RefreshCcw, Flame, Zap, Copy, Tag, X } from "lucide-react";
+import { api, type NewsItem, type TagStat } from "@/lib/api";
 import { Badge } from "@/components/Badge";
+import { useToast } from "@/components/Toast";
+
+const TAG_TONES: Record<string, string> = {
+  transfer: "bg-yellow-500/15 text-yellow-300 border-yellow-500/30",
+  ayrilik: "bg-red-500/15 text-red-300 border-red-500/30",
+  sakatlik: "bg-orange-500/15 text-orange-300 border-orange-500/30",
+  derbi: "bg-pink-500/15 text-pink-300 border-pink-500/30",
+  tek_dir: "bg-blue-500/15 text-blue-300 border-blue-500/30",
+  sozler: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  avrupa: "bg-purple-500/15 text-purple-300 border-purple-500/30",
+  milli: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  yabanci: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+  skandal: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+  yonetim: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+};
 
 export default function NewsPage() {
+  const toast = useToast();
   const [items, setItems] = useState<NewsItem[]>([]);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [tagFilter, setTagFilter] = useState<string>("");
+  const [tagStats, setTagStats] = useState<TagStat[]>([]);
   const [sort, setSort] = useState<"recent" | "score">("recent");
   const [onlyTransfers, setOnlyTransfers] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -24,6 +42,7 @@ export default function NewsPage() {
       const data = await api.news.list({
         search: search || undefined,
         status: statusFilter || undefined,
+        tag: tagFilter || undefined,
         sort,
         only_transfers: onlyTransfers || undefined,
         limit: 50,
@@ -35,19 +54,34 @@ export default function NewsPage() {
     }
   };
 
+  const loadTagStats = async () => {
+    try {
+      const stats = await api.news.tagStats();
+      setTagStats(stats.tags);
+    } catch {/* ignore */}
+  };
+
   useEffect(() => {
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, statusFilter, sort, onlyTransfers]);
+  }, [search, statusFilter, tagFilter, sort, onlyTransfers]);
+
+  useEffect(() => {
+    loadTagStats();
+  }, []);
 
   const generate = async (newsId: number) => {
     setGenerating(newsId);
+    const tid = toast.show({ kind: "loading", title: "Senaryo üretiliyor...", detail: "GPT-4o yazıyor" });
     try {
       const scenario = await api.scenarios.generate(newsId);
+      toast.dismiss(tid);
+      toast.show({ kind: "success", title: "Senaryo hazır", detail: scenario.title });
       window.location.href = `/scenarios/${scenario.id}`;
     } catch (e) {
-      alert("Senaryo üretilemedi: " + (e as Error).message);
+      toast.dismiss(tid);
+      toast.show({ kind: "error", title: "Senaryo üretilemedi", detail: (e as Error).message });
     } finally {
       setGenerating(null);
     }
@@ -55,14 +89,20 @@ export default function NewsPage() {
 
   const multiShot = async (newsId: number) => {
     setMultiShotting(newsId);
+    const tid = toast.show({ kind: "loading", title: "3 varyant üretiliyor...", detail: "Paralel GPT-4o çağrıları" });
     try {
       const result = await api.scenarios.multiShot(newsId);
-      if (result.errors.length > 0) {
-        alert(`${result.total} varyant üretildi, ${result.errors.length} hata:\n` + result.errors.join("\n"));
-      }
+      toast.dismiss(tid);
+      const errs = result.errors.length;
+      toast.show({
+        kind: errs > 0 ? "info" : "success",
+        title: `${result.total} varyant hazır`,
+        detail: errs > 0 ? `${errs} şablonda hata` : "Senaryo listesine git",
+      });
       window.location.href = "/scenarios?status=draft";
     } catch (e) {
-      alert("Multi-shot üretilemedi: " + (e as Error).message);
+      toast.dismiss(tid);
+      toast.show({ kind: "error", title: "Multi-shot başarısız", detail: (e as Error).message });
     } finally {
       setMultiShotting(null);
     }
@@ -73,8 +113,9 @@ export default function NewsPage() {
     try {
       await api.news.score(newsId);
       await load();
+      toast.show({ kind: "success", title: "Skorlandı" });
     } catch (e) {
-      alert("Skor hesaplanamadı: " + (e as Error).message);
+      toast.show({ kind: "error", title: "Skor hesaplanamadı", detail: (e as Error).message });
     } finally {
       setScoring(null);
     }
@@ -82,9 +123,9 @@ export default function NewsPage() {
 
   const scoreBatch = async () => {
     setScoringAll(true);
+    toast.show({ kind: "info", title: "Batch skorlama başladı", detail: "20 haber, polling 5sn" });
     try {
       await api.news.scoreAll(20);
-      // Polling: 5sn'de bir yenile, 60sn sonra kapat
       let ticks = 0;
       const t = setInterval(async () => {
         await load();
@@ -98,12 +139,16 @@ export default function NewsPage() {
     }
   };
 
+  const hasActiveFilters = search || statusFilter || tagFilter || onlyTransfers;
+
   return (
     <div>
       <header className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-bold mb-1">Haberler</h1>
-          <p className="text-[var(--color-text-muted)]">{total} toplam, son 50 gösteriliyor</p>
+          <p className="text-[var(--color-text-muted)]">
+            {total} toplam{items.length < total ? ` • son ${items.length} gösteriliyor` : ""}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -114,13 +159,13 @@ export default function NewsPage() {
             <Zap className={scoringAll ? "w-4 h-4 spin text-[var(--color-warning)]" : "w-4 h-4 text-[var(--color-warning)]"} />
             {scoringAll ? "Skorlanıyor..." : "Skorla (20)"}
           </button>
-          <button onClick={load} className="p-2.5 rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface-2)]">
+          <button onClick={() => { load(); loadTagStats(); }} className="p-2.5 rounded-lg border border-[var(--color-border)] hover:bg-[var(--color-surface-2)]">
             <RefreshCcw className="w-4 h-4" />
           </button>
         </div>
       </header>
 
-      <div className="flex gap-3 mb-6">
+      <div className="flex gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
           <input
@@ -161,6 +206,54 @@ export default function NewsPage() {
         </label>
       </div>
 
+      {/* Tag chips */}
+      {tagStats.length > 0 && (
+        <div className="mb-6 flex items-center gap-2 flex-wrap">
+          <Tag className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+          <button
+            onClick={() => setTagFilter("")}
+            className={`text-xs px-2.5 py-1 rounded-full border transition ${
+              !tagFilter
+                ? "bg-[var(--color-accent)] border-[var(--color-accent)] text-black font-semibold"
+                : "bg-transparent border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-text-muted)]"
+            }`}
+          >
+            Hepsi
+          </button>
+          {tagStats.map((t) => {
+            const active = tagFilter === t.key;
+            const tone = TAG_TONES[t.key] || "bg-[var(--color-surface-2)] text-[var(--color-text-muted)] border-[var(--color-border)]";
+            return (
+              <button
+                key={t.key}
+                onClick={() => setTagFilter(active ? "" : t.key)}
+                className={`text-xs px-2.5 py-1 rounded-full border transition flex items-center gap-1.5 ${
+                  active
+                    ? "bg-[var(--color-accent)] border-[var(--color-accent)] text-black font-semibold"
+                    : tone
+                }`}
+              >
+                {t.label}
+                <span className={active ? "text-black/70" : "opacity-60"}>{t.count}</span>
+              </button>
+            );
+          })}
+          {hasActiveFilters && (
+            <button
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("");
+                setTagFilter("");
+                setOnlyTransfers(false);
+              }}
+              className="ml-auto text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center gap-1"
+            >
+              <X className="w-3 h-3" /> Filtreleri temizle
+            </button>
+          )}
+        </div>
+      )}
+
       {loading ? (
         <div className="space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -169,7 +262,9 @@ export default function NewsPage() {
         </div>
       ) : items.length === 0 ? (
         <div className="text-center py-16 text-[var(--color-text-muted)]">
-          Haber yok. Dashboard'dan "Haberleri çek" butonuna tıkla.
+          {hasActiveFilters
+            ? "Bu filtreyle eşleşen haber yok. Filtreleri temizle."
+            : "Haber yok. Dashboard'dan \"Haberleri çek\" butonuna tıkla."}
         </div>
       ) : (
         <div className="space-y-2">
@@ -180,6 +275,7 @@ export default function NewsPage() {
               onGenerate={() => generate(n.id)}
               onMultiShot={() => multiShot(n.id)}
               onScore={() => scoreOne(n.id)}
+              onTagClick={(tag) => setTagFilter(tag)}
               generating={generating === n.id}
               multiShotting={multiShotting === n.id}
               scoring={scoring === n.id}
@@ -192,12 +288,13 @@ export default function NewsPage() {
 }
 
 function NewsRow({
-  n, onGenerate, onMultiShot, onScore, generating, multiShotting, scoring,
+  n, onGenerate, onMultiShot, onScore, onTagClick, generating, multiShotting, scoring,
 }: {
   n: NewsItem;
   onGenerate: () => void;
   onMultiShot: () => void;
   onScore: () => void;
+  onTagClick: (tag: string) => void;
   generating: boolean;
   multiShotting: boolean;
   scoring: boolean;
@@ -247,6 +344,23 @@ function NewsRow({
         <div className="font-medium text-[15px] line-clamp-2">{n.title}</div>
         {n.summary && (
           <div className="text-xs text-[var(--color-text-muted)] mt-1 italic line-clamp-1">{n.summary}</div>
+        )}
+        {n.tags && n.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {n.tags.map((tag) => {
+              const tone = TAG_TONES[tag] || "bg-[var(--color-surface-2)] text-[var(--color-text-muted)] border-[var(--color-border)]";
+              return (
+                <button
+                  key={tag}
+                  onClick={(e) => { e.stopPropagation(); onTagClick(tag); }}
+                  className={`text-[10px] px-2 py-0.5 rounded-full border ${tone} hover:opacity-80`}
+                  title={`#${tag} filtrele`}
+                >
+                  #{tag}
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
 

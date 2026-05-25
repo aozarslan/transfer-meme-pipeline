@@ -15,11 +15,13 @@ import {
 import Link from "next/link";
 import { api, type Stats } from "@/lib/api";
 import { StatCard } from "@/components/StatCard";
+import { useToast } from "@/components/Toast";
 
 type Activity = { type: string; timestamp: string; title: string; extra: string; link: string; icon: string };
 type AutoStatus = { running: boolean; stage: string | null; ingested: number; scored: number; generated: number; errors: string[] };
 
 export default function DashboardPage() {
+  const toast = useToast();
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,20 +67,35 @@ export default function DashboardPage() {
 
   const triggerIngest = async () => {
     setIngesting(true);
+    const tid = toast.show({ kind: "loading", title: "Haberler çekiliyor...", detail: "RSS + HTML scraper kaynakları" });
     try {
       await api.news.ingest();
-      setTimeout(fetchStats, 3000);
+      toast.dismiss(tid);
+      toast.show({
+        kind: "success",
+        title: "Çekme başladı",
+        detail: "Birkaç saniye içinde aktivite akışında görünür",
+      });
+      setTimeout(fetchStats, 2500);
+      setTimeout(fetchActivity, 3000);
+    } catch (e) {
+      toast.dismiss(tid);
+      toast.show({ kind: "error", title: "Çekme başarısız", detail: (e as Error).message });
     } finally {
       setTimeout(() => setIngesting(false), 3000);
     }
   };
 
   const triggerAutoPipeline = async () => {
+    const tid = toast.show({ kind: "loading", title: "Otomatik üretim başlatılıyor..." });
     try {
       await api.autoPipeline.start({ score_limit: 15, min_score: 7, max_scenarios: 5 });
+      toast.dismiss(tid);
+      toast.show({ kind: "info", title: "Pipeline başladı", detail: "Çek → skorla → üret. Üst panel canlı güncellenir." });
       setTimeout(fetchAutoStatus, 1500);
     } catch (e) {
-      alert("Otomatik pipeline başlatılamadı: " + (e as Error).message);
+      toast.dismiss(tid);
+      toast.show({ kind: "error", title: "Pipeline başlatılamadı", detail: (e as Error).message });
     }
   };
 

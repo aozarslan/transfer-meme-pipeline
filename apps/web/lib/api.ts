@@ -39,7 +39,10 @@ export type NewsItem = {
   is_transfer?: boolean;
   viral_score?: number;
   summary?: string;
+  tags?: string[];
 };
+
+export type TagStat = { key: string; label: string; count: number };
 
 export type RenderQueueStatus = {
   running: boolean;
@@ -130,13 +133,14 @@ export const api = {
 
   news: {
     list: (params?: {
-      status?: string; search?: string;
+      status?: string; search?: string; tag?: string;
       sort?: "recent" | "score"; only_transfers?: boolean;
       limit?: number; offset?: number;
     }) => {
       const q = new URLSearchParams();
       if (params?.status) q.set("status", params.status);
       if (params?.search) q.set("search", params.search);
+      if (params?.tag) q.set("tag", params.tag);
       if (params?.sort) q.set("sort", params.sort);
       if (params?.only_transfers) q.set("only_transfers", "true");
       if (params?.limit) q.set("limit", String(params.limit));
@@ -148,6 +152,8 @@ export const api = {
     score: (id: number) => request<NewsItem>(`/news/${id}/score`, { method: "POST" }),
     scoreAll: (limit = 20) =>
       request<{ status: string; limit: number }>(`/news/score-all?limit=${limit}`, { method: "POST" }),
+    tagStats: () =>
+      request<{ tags: TagStat[]; untagged: number }>(`/news/tags/stats`),
   },
 
   renderQueue: {
