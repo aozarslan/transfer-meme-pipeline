@@ -112,6 +112,9 @@ export const AtmosphereLayer: React.FC<AtmosphereLayerProps> = ({ primary, secon
         </AbsoluteFill>
       )}
 
+      {/* Stadyum kalabalık silueti — alt kenarda dalgalanan tepe */}
+      <CrowdSilhouette frame={frame} accentColor={primary} />
+
       {/* Vignette — sinematik kenar kararma */}
       <AbsoluteFill
         style={{
@@ -119,5 +122,85 @@ export const AtmosphereLayer: React.FC<AtmosphereLayerProps> = ({ primary, secon
         }}
       />
     </AbsoluteFill>
+  );
+};
+
+// --- Stadyum kalabalık silueti ---
+// Alt %20'lik bandda silüetler. Her N kişi tezahürat dalgası yapar (kollar yukarı).
+const CROWD_HEADS = Array.from({ length: 32 }, (_, i) => ({
+  x: i * (100 / 31),
+  size: 18 + (i % 5) * 4,
+  phaseOffset: i * 0.37,
+}));
+
+const CrowdSilhouette: React.FC<{ frame: number; accentColor: string }> = ({ frame, accentColor }) => {
+  return (
+    <div
+      style={{
+        position: "absolute",
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: "20%",
+        pointerEvents: "none",
+        background: "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.5) 60%, rgba(0,0,0,0.85) 100%)",
+      }}
+    >
+      {CROWD_HEADS.map((h, i) => {
+        const wave = Math.sin((frame + h.phaseOffset * 30) * 0.08); // ağır dalga
+        const armUp = wave > 0.65;
+        const bobY = wave * 4;
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: `${h.x}%`,
+              bottom: 8,
+              width: h.size,
+              height: h.size * 1.6,
+              transform: `translateX(-50%) translateY(${bobY}px)`,
+            }}
+          >
+            {/* Baş */}
+            <div
+              style={{
+                width: h.size,
+                height: h.size,
+                borderRadius: "50%",
+                background: "#0a0a0a",
+                boxShadow: armUp ? `0 0 12px ${accentColor}55` : "none",
+              }}
+            />
+            {/* Omuz/gövde */}
+            <div
+              style={{
+                width: h.size * 1.4,
+                height: h.size * 1.2,
+                marginTop: -2,
+                marginLeft: -h.size * 0.2,
+                background: "#0a0a0a",
+                borderRadius: `${h.size}px ${h.size}px 0 0`,
+              }}
+            />
+            {/* Kalkık kol — tezahürat */}
+            {armUp && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: -h.size * 1.1,
+                  left: "50%",
+                  width: 4,
+                  height: h.size * 1.2,
+                  background: "#0a0a0a",
+                  transform: "translateX(-50%) rotate(-3deg)",
+                  borderRadius: 2,
+                }}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 };

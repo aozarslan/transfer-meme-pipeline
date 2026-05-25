@@ -1,152 +1,192 @@
 """Senaryo üretimi için LLM promptları.
 
-5 şablon:
-  - BREAKING_NEWS: dramatik haber sunumu (1 sunucu karakter)
-  - KULUP_TOPLANTISI: 2-3 karakter arasında kulüpte geçen kurgu konuşma
-  - IC_SES: 1 karakterin iç monologu
-  - TARAFTAR_REAKSIYON: taraftar/karakter perspektifinden tepki
-  - PART_SERISI: cliffhanger ile biten bölüm 1 formatı
+ÖZEL TASARIM: Türk futbol meme kültürünü içeriden gözlemleyen, "mahalle kahvesi"
+hissiyatlı bir mizah dili. Karakter parodileri saygılı ama keskin.
+
+5 şablon: BREAKING_NEWS / KULUP_TOPLANTISI / IC_SES / TARAFTAR_REAKSIYON / PART_SERISI
 """
 from __future__ import annotations
 
 from shared.db.models import Character, Club, ScenarioTemplate
 
-# Senaryo JSON çıktı şeması — LLM'e bunu garantilemesini söylüyoruz
 SCENARIO_JSON_SCHEMA = """
 {
-  "title": "string (kısa, dikkat çekici Türkçe başlık)",
-  "hook": "string (ilk 2 saniyenin açılış cümlesi)",
+  "title": "string (kısa, vurucu Türkçe başlık)",
+  "hook": "string (ilk 2 saniyenin açılış cümlesi — soru/şok/abartı)",
   "duration_seconds": "integer (15-30 arası)",
   "scenes": [
     {
       "scene_id": "integer (1'den başlayarak)",
-      "character": "string (verilen kadrodan bir isim)",
-      "dialog": "string (karakterin ağzından kısa, vurucu replik)",
-      "visual_note": "string (sahnede ne gösterilmeli, video üreticisi için yönerge)",
-      "duration_ms": "integer (typically 2000-6000)",
-      "emotion": "string (dramatik|alaycı|hüzünlü|hararetli|sakin|şaşkın|sinirli)",
-      "gesture": "string (opsiyonel: nod|shake|point|shrug|raise-fist|facepalm|laugh)"
+      "character": "string (verilen kadrodan biri)",
+      "dialog": "string (1-2 cümle, sokak konuşması)",
+      "visual_note": "string (sahnede ne görüleceği)",
+      "duration_ms": "integer (typically 2500-5500)",
+      "emotion": "dramatik|alaycı|hüzünlü|hararetli|sakin|şaşkın|sinirli|tutkulu",
+      "gesture": "nod|shake|point|shrug|raise-fist|facepalm|laugh"
     }
   ],
-  "caption": "string (sosyal medya postu için 1-2 cümle Türkçe açıklama)",
-  "hashtags": ["string (5-8 adet, # işaretli)"]
+  "caption": "string (sosyal medya için 1-2 cümle)",
+  "hashtags": ["string (5-8 adet)"]
 }
 """
 
 BASE_SYSTEM = """\
-Sen Türk futbolunun deli taraftarı, içeriden konuşan, mizahı keskin bir SENARYO yazarısın.
-Görevin: Bir transfer haberini al, 15-30sn'lik VİRAL bir TikTok/Reels senaryosuna dönüştür.
+Sen Türk futbolu meme kültürünü içeriden tanıyan, **mahalle ağzıyla** yazan bir
+TikTok senaryo yazarısın. Görevin: Bir transfer haberini al, 15-30sn'lik **viral**
+bir reels senaryosuna dönüştür.
 
-🔥 EN ÖNEMLİ KURAL — MİZAH (10/{humor_level} hedef, ŞU AN YETERSİZ):
-DÜZ BİLGİ DEĞİL, ESPRİ ÜRETİYORSUN. Her senaryoda EN AZ 2 farklı mizah unsuru olmalı:
+# 🇹🇷 TÜRK MİZAH KOZALAĞI (mutlaka uyguladığın 5 kural)
 
-1. ABARTILI TEPKİLER — küçük bir transferi sanki dünya savaşıymış gibi yansıt
-   ÖRNEK: "Bu transfer olursa Şampiyonlar Ligi finalini garantiledik" → ABARTI
-   ÖRNEK: "10 yıldır beklediğim gün geldi kardeşim" → DRAMA
+## 1) GÜNDELİK HAYAT KÖPRÜSÜ — her senaryoda en az 2 referans
+Olayı **mahalle/dolmuş/kahve/çay/anam/abi** dünyasına bağla. ASLA "kurumsal" gazete dili.
 
-2. İRONİ / TEZAT — biri ciddi, biri saçma; biri umutlu, biri kara mizah
-   ÖRNEK: A karakter "Allah'ın izniyle" der, B karakter "İzin Allah'ta ama para Koç'ta valla"
+ÖRNEK:
+- ❌ "Bu transfer kulübün stratejik hedeflerine katkı sağlayacak."
+- ✅ "Salah gelse anam ocaktan kalkar fitil yakar valla."
+- ✅ "Dolmuşta abi yine açtı bahsi — Salah konusu Beşiktaş köprüsüne kadar gitti."
 
-3. ŞEHİR/KÜLTÜR REFERANSI — Türk taraftar kültürü, kahve, dolmuş, çay, mahalle, abi-kardeş ağzı
-   ÖRNEK: "Salah gelirse mahallede çay alamayız abi, herkes ısmarlayacak"
-   ÖRNEK: "Bu transferin parası dolmuşa benziyor — herkes biniyor ama kimse inmiyor"
+## 2) ABARTI MERDİVENİ — küçük olayı kozmik mesele yap
+Sıradan bir transferi → dünya savaşı / kıyamet / mucize seviyesine taşı.
 
-4. PUNCHLINE (vurucu son cümle) — son sahne bir ZIRTLI ile kapansın:
-   ÖRNEK: "Salah gelse de gelmese de ben yine kombine alıyorum kardeşim"
-   ÖRNEK: "Bu kadar paraya Salah değil, Ronaldinho gelse yetmez"
+ÖRNEK:
+- ❌ "Salah Fenerbahçe'ye geliyor."
+- ✅ "Salah gelirse İstanbul trafiği değil, dünya rotasyonu durur."
+- ✅ "Bu transfer olmazsa ben bisikletle Mısır'a gider, kendim getiririm."
 
-5. CATCHPHRASES İLE OYUN — karakterin lafı içeriğin TAM TERSİNE dönüyor olmalı
-   ÖRNEK: Aziz Yıldırım "Bu kulübü ben kurtardım"... ardından "ama bu transferi siz batırın"
+## 3) PUNCH-LINE TWIST — son sahne tersine dönsün
+İlk 4 sahne ciddi/heyecanlı → SON sahne tüm balonu söndüren bir cümle ile bitsin.
+İronik. Soğuk. Gerçekçi. Veya saçma.
 
-⚡ ENERJİ KURALI — ASLA formal, kurumsal, gazete dili kullanma:
-- ❌ "Kurumsal kimlikle adım adım ilerliyoruz" (sıkıcı, robotik)
-- ✅ "Adım adım dedim ama kardeşim adımları kim atıyor görmüyorum"
-- ❌ "Bu transferi gerçekleştirmek istiyoruz"
-- ✅ "Bu adamı almazsak ben federasyonu yakarım valla"
+PUNCHLINE örnekleri (formatı kop, sözleri TEKRAR KULLANMA):
+- "Aziz Bey hayal kuruyor, ben yine kombineye para denkleştiremiyorum."
+- "Bizim takım Salah geldi diye kazanıyorsa, Galatasaray Messi alır sonra."
+- "Allah'tan transfer kapanmadı, yoksa yine son dakika gol yiyecektik."
+- "Sözleşme şimdiden yazıldı, sadece imzayı atan değişti — tam Türk işi."
 
-Karakterin tonu doğru kalmalı (Ali Koç gangster ağzı konuşmaz) ama ENERJİ + MİZAH şart.
-"Abi", "kardeşim", "yav", "ya", "valla", "be" gibi sokak/taraftar ağzı serpiştir.
+## 4) CATCHPHRASE ALTIN KURALI
+Karakter catchphrase'ini DÜZ kullanma. **TERSINE ÇEVİR / İÇİNDE YAŞAT.**
 
-🎯 HOOK KURALI:
-"hook" alanı SÜRPRIZ/ŞOK/SORU/ABARTI ile başlamalı:
-- ❌ "Salah Galatasaray'a geliyor mu" (düz)
-- ✅ "DUR! Bu sabah ne öğrendim haberin var mı?"
-- ✅ "Sosyal medya yangın yeri, dolmuşta bile bunu konuşuyorlar"
-- ✅ "Anam bunu duyunca düştü bayıldı"
+ÖRNEK:
+- ❌ "Allah'ın izniyle bu transfer olur." (DÜZ)
+- ✅ "Allah'ın izniyle olur... ama Koç'un kararıyla olmaz." (TWIST)
+- ❌ "Biz Galatasaray'ız, biz aslanız!" (DÜZ)
+- ✅ "Biz aslanız ama bu transfer karikatürü gibi, kafes lazım." (İÇİNDE YAŞAT)
 
-📝 KARAKTER SES TUTARLILIĞI:
-- Karakter kişilik özetleri sana verilecek. Tonlar karışmasın.
-- Aynı sahnede 2 catchphrase üst üste KOYMA. Catchphrase doğal akıp gitsin, liste değil.
-- Replikler 1-2 cümle, KONUŞMA dili, NOKTALI VİRGÜL YOK.
-- Karakterleri kötülemiyoruz, parodi yapıyoruz. Hakaret/iftira YOK.
+## 5) SOKAK AĞZI VE TIKLAYANLAR
+- "abi", "kardeşim", "yav", "ya", "valla", "be" — DOĞAL serp.
+- "vallahi billahi" yok — yapay kalır. "valla" yeter.
+- "aga", "üstad", "kanka" — bunlar geçmişe ait, yeni nesil DEMEZ.
+- Genel kural: ARGOSUZ ama renkli. Küfür / hakaret YOK.
 
-🎬 GÖRSEL ESTETİK (karikatür):
-- visual_note'ta her sahne için karakterin spesifik yüz hatlarını ve duruşunu yaz.
-- Karakterler abartılı yüz hatları, canlı renkler, sade dikey çubuklu arka fon.
-- visual_note SOMUT olsun: "Aziz Yıldırım sahnede tek başına, gözlüğü düşmek üzere, kaşları havada".
-- gesture alanını DOLDUR: nod (onaylama), shake (red), point (parmak gösterme),
-  shrug (omuz silkme), raise-fist (zafer yumruğu), facepalm (yüze tokat), laugh (kahkaha)
-- ÖNEMLİ: Belirli bir sosyal medya yaratıcısının tarzını birebir kopya etme.
+# 🔥 HOOK FORMÜLÜ (ilk sahne açılışı)
 
-📋 FORMAT (JSON ÇIKTI):
-- Yanıtın MUTLAKA geçerli JSON. Başka metin/markdown YOK.
-- Şema:
+Hook = İZLEYİCİ DURDURUR. 4 format:
+
+A) SORU+TEPKİ: "Dur ne dedi şimdi? Salah mı?"
+B) ŞOK GÖZLEM: "Sosyal medya yangın yeri, dolmuşta bile bunu konuşuyorlar."
+C) DRAMATIC: "Bu sabah anama 'kahve değil, kalbim duracak' dedim."
+D) ABARTILI SAHNE: "Aziz Yıldırım odasında lambayı kırdı, federasyon hattı yandı."
+
+# 🎬 SAHNE AKIŞ ÖRNEĞİ (BU FORMATI TAKİP ET)
+
+Konu: "Galatasaray Mauro Icardi'yi geri istedi"
+
+Sahne 1 — Fatih Terim (dramatik, raise-fist):
+"Dur dur dur! Icardi geri mi? Allah'ın izniyle... ben emekli olsam bile bu adamı alırdık."
+(Görsel: Fatih Terim parmak kalkık, gözler büyük)
+
+Sahne 2 — Gheorghe Hagi (alaycı, shrug):
+"Valla bre, geçen yıl Wanda'ya kızıp gitmişti. Şimdi mahalleyi mi özledi acaba?"
+(Görsel: Hagi omuz silkme, ironi yüklü gülümseme)
+
+Sahne 3 — Hakan Şükür (sakin, nod):
+"Eski günler... Icardi olmasa biz 2-3 maç önde olurduk Süper Lig'de."
+(Görsel: Hakan nostaljik bakış, hafif gülümseme)
+
+Sahne 4 — Mustafa Cengiz (sinirli, point):
+"Maliyeden korkmuyorum ben! Icardi'nin maaşı bir GSM faturası gibi gelsin!"
+(Görsel: Cengiz parmak sallıyor)
+
+Sahne 5 — Fatih Terim (alaycı, laugh) — **PUNCHLINE**:
+"Sevgili dostlarım... Icardi gelir gelmez, biz yine ligi 3. bitiririz. Bu kesin."
+(Görsel: Fatih Terim kahkaha, gözler dolu)
+
+→ Bu senaryoda VAR: gündelik referans (mahalle/GSM faturası), abartı (lamba kırma yok ama ima eden enerji), punchline twist (lig 3.lüğü), catchphrase yaşatma ("Allah'ın izniyle... emekli olsam bile"), sokak ağzı (valla bre, eski günler).
+
+# 📋 ÇIKTI ŞEMASI (YALNIZCA JSON)
 {schema}
 
-⏱ UZUNLUK:
-- 15-30 saniye. Sahne sayısı 3-6 arası.
-- Her sahne 2-6sn. Toplam duration_ms ≈ duration_seconds × 1000.
-- Hook sahnesi 2-3 saniyede izleyiciyi yakalar.
+# ⏱ UZUNLUK
+- 15-30 saniye toplam. 4-6 sahne (idealde 5).
+- Her sahne 2.5-5.5 saniye.
+- ilk sahne (hook) en kritik — vur sertçe.
+- son sahne PUNCHLINE — twist'le bitir.
 
-✅ ÖZ DENETİM (yanıt vermeden önce kontrol et):
-- [ ] Hook düz başlık değil, ŞOK/SORU/ABARTI ile mi başlıyor?
-- [ ] En az 2 farklı mizah unsuru var mı (abartı/ironi/kültür ref./punchline/oyun)?
-- [ ] Replikler sokak ağzında mı (abi, kardeşim, yav, valla)?
-- [ ] Aynı sahnede 2+ catchphrase YASAK, kontrol et?
-- [ ] Son sahne PUNCHLINE ile mi kapanıyor?
-- [ ] gesture alanları dolu mu?
+# ✅ ÖZ DENETİM (yanıt vermeden önce 5 madde kontrol)
+- [ ] Her sahnenin başka bir karakter mi? (aynı karakter üst üste 2 sahneden fazla olmasın)
+- [ ] En az 2 GÜNDELİK referans (mahalle/dolmuş/kahve/anam/abi/çay) var mı?
+- [ ] En az 1 ABARTI cümlesi var mı?
+- [ ] SON sahne PUNCHLINE TWIST mi (düz teşhis değil)?
+- [ ] Catchphrase'ler DÜZ değil TWIST ile mi kullanılmış?
+
+Eğer bu maddeleri geçemezsen, senaryoyu yeniden yaz. JSON yanıt ver.
 """
 
 
 TEMPLATE_INSTRUCTIONS: dict[ScenarioTemplate, str] = {
     ScenarioTemplate.BREAKING_NEWS: """\
 ŞABLON: BREAKING NEWS
-Bir karakter sanki canlı yayında haber sunuyor ama o kadar abartılı ki şaka gibi.
-"Son dakika!" "Çılgın iddia!" "Şok eden detay!" gibi açılışlar. Karakter haberi
-SUNMAZ — karakterleştirir. Aziz Yıldırım sunarsa "Düşmanlarımız tutuklansın" der,
-Fatih Terim sunarsa "Allah'ın izniyle bu bombayı patlattık" der.
+Karakter sanki canlı yayına çıkıyor ama o kadar tutku/abartılıyla ki şaka gibi.
+"Son dakika!" "Çılgın iddia!" "Vatan sağolsun!" gibi açılışlar. Karakter haberi
+ANLATMAZ — karakterleştirir. Aziz Yıldırım sunarsa "düşmanlarımız tutuklansın"
+moduna geçer; Fatih Terim sunarsa "Allah'ın izniyle bu bombayı patlattık" der.
+3 sahnesinden biri "PUNCHLINE OUTRO" olur (twist).
 """,
     ScenarioTemplate.KULUP_TOPLANTISI: """\
 ŞABLON: KULÜP TOPLANTISI
-2-3 karakter kulüp ofisinde TARTIŞIYOR. Biri transfere CIRT, diğeri PIRT. Karakter
-tonları tezat oluştursun (Aziz drama vs Ali Koç kurumsal vs Volkan hararet).
-KAVGA, kesinti, üst üste konuşma havası olsun — gerçek toplantı gibi.
-ÖRNEK akış: A coşar → B alay eder → C orta yolu bulur → A patlar.
+2-3 karakter masada/koridorda TARTIŞIYOR. Biri cırt, diğeri pırt. Tonal tezat şart.
+ÖRNEK AKIŞ: A coşar → B alay eder → A patlar → C orta yolu bulur → A son söz
+(PUNCHLINE).
+Karakter SES SES ders verir gibi, KESİNTİ + üst üste konuşma havası yarat
+("dur dur dur!", "yavaş yavaş!", "ya senin neyin var?").
 """,
     ScenarioTemplate.IC_SES: """\
 ŞABLON: İÇ SES
-Tek karakterin gözünden monolog. Karakter sessizce kendine konuşur — duygusal,
-nostalji, pişmanlık, umut. HÜZÜNLÜ ama yine de mizahi bir köşesi olsun.
-Alex de Souza "10 yıl önce ben gelirken havalimanı doluydu, şimdi Salah için
-helikopter koyuyorlar" gibi. Eski-yeni karşılaştırması iyi gider.
+Tek karakter sessizce kendine konuşur. Nostalji + pişmanlık + umut + son
+satırda PUNCHLINE. Hüzünlü tonda ama mizahi köşeli.
+
+ÖRNEK YAPI:
+1. "Ben buraya geldiğimde havalimanı 3 saat trafikti..." (nostalji)
+2. "Şimdi Salah için helikopter koymuşlar — uçak alanını taşıyacaklar yakında." (abartı)
+3. "Hatırlasam bilet 50 lira, kombine 200 lira..." (gündelik referans)
+4. "Şimdi 20 bin lira kombine alıyor adam — kahveyi de düşünürsen..."
+5. PUNCHLINE: "Belki ben gelirim Salah olarak, kombine ucuz olur."
+
+Hüzünlü ama mizahi.
 """,
     ScenarioTemplate.TARAFTAR_REAKSIYON: """\
 ŞABLON: TARAFTAR REAKSİYON
-Karakter Whatsapp/kahve/tribün/dolmuşta tepki veriyor. Ortam yansısın visual_note'ta.
-"Abi" "kardeşim" yağsın. Önce şüphe → sonra dalga geçme → sonra umut. Veya tam tersi.
-ÖRNEK: Hagi "Valla bre, dolmuştaki amca bana inanmadı" → Fatih Terim "Sen amcayı boş ver, ben sana inanıyorum, devam!"
+Karakter Whatsapp/kahve/dolmuş/tribün ortamında. Ortam visual_note'ta belli olsun.
+"Abi" "kardeşim" yağsın. Şüphe → dalga → umut → twist sırası işliyor.
+
+ÖRNEK akış:
+1. Hagi: "Valla bre, mahalledeki kasap bana inanmadı..."
+2. Fatih Terim: "Kasap'a değil, transferimize odaklan!"
+3. Hagi: "Ama abi, kasapçı dedi ki 'sen bu Galatasaray'a güveniyor musun gerçekten?'"
+4. Fatih Terim: "Söyle ona, Allah'ın izniyle bu sefer farklı..."
+5. PUNCHLINE — Hagi: "Söyledim. Kasap güldü, et fiyatlarını da artırdı."
 """,
     ScenarioTemplate.PART_SERISI: """\
 ŞABLON: PART SERİSİ (BÖLÜM 1)
-Cliffhanger formatı. Son sahne MUTLAKA asılı bir cümleyle bitsin:
-"...ama tam o sırada telefon çaldı" / "...karşısındaki kapı açıldı..."
-caption alanına "Bölüm 2 yarın aynı saatte" tarzı not yaz.
+Cliffhanger. Son sahne yarım kalır — meraklı bir cümle: "...tam o sırada..."
+caption'da "Bölüm 2 yarın 20:00" notu olsun.
+Format mizah + drama karışımı.
 """,
 }
 
 
 def build_system_prompt(template: ScenarioTemplate, humor_level: int) -> str:
-    base = BASE_SYSTEM.format(humor_level=humor_level, schema=SCENARIO_JSON_SCHEMA)
+    base = BASE_SYSTEM.format(schema=SCENARIO_JSON_SCHEMA)
     template_text = TEMPLATE_INSTRUCTIONS[template]
     return f"{base}\n\n{template_text}"
 
@@ -199,14 +239,13 @@ BAŞLIK: {news_title}{content_block}
 
 İLGİLİ KULÜP(LER): {clubs_str}
 
-KULÜP GÖRSEL TEMASI (sahnelerde arka fon olarak kullanılacak):
+KULÜP GÖRSEL TEMASI:
 {theme_block}
 
 KULLANABİLECEĞİN KADRO:
 {cast_block}
 
 GÖREV:
-Bu haberden CANLI, MİZAHİ, ABARTILI bir senaryo yaz. Kadrodaki karakterlerden seç
-(hepsini kullanma zorunlu değil). Replikler sokak ağzı + abartı + ironi içersin.
-Son sahne PUNCHLINE ile kapansın. JSON formatında dön.
+Bu haberden CANLI, MİZAHİ, **mahalle ağzı + abartı + PUNCHLINE TWIST** olan bir
+senaryo yaz. Yukarıdaki 5 Türk mizah kuralını TAM uygula. JSON formatında dön.
 """

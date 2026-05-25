@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, Upload, Trash2, Save, MousePointer2, Image as ImageIcon, Check } from "lucide-react";
+import { ArrowLeft, Upload, Trash2, Save, MousePointer2, Image as ImageIcon, Check, Sparkles } from "lucide-react";
 import { api, type Character, type MouthBox } from "@/lib/api";
 
 const DEFAULT_MOUTH: MouthBox = { x: 0.42, y: 0.55, w: 0.16, h: 0.10 };
@@ -15,6 +15,7 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
   const [loading, setLoading] = useState(true);
   const [mouth, setMouth] = useState<MouthBox>(DEFAULT_MOUTH);
   const [uploading, setUploading] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [imgBust, setImgBust] = useState(0);
@@ -48,6 +49,21 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
       alert("Yüklenemedi: " + (err as Error).message);
     } finally {
       setUploading(false);
+    }
+  };
+
+  const generateAi = async () => {
+    if (!confirm("OpenAI DALL-E ile karikatür üretilsin? (~$0.04, ~15sn)")) return;
+    setGenerating(true);
+    try {
+      const c = await api.characters.generateImage(charId);
+      setCharacter(c);
+      if (c.mouth_box) setMouth(c.mouth_box);
+      setImgBust(Date.now());
+    } catch (err) {
+      alert("Üretilemedi: " + (err as Error).message);
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -126,9 +142,17 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-3">
               {character.has_image ? "Resmi değiştir" : "Resim yükle"}
             </h3>
+            <button
+              onClick={generateAi}
+              disabled={generating || uploading}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 hover:opacity-90 text-white font-semibold text-sm disabled:opacity-50 mb-2"
+            >
+              <Sparkles className={generating ? "w-4 h-4 spin" : "w-4 h-4"} />
+              {generating ? "DALL-E üretiyor (~15sn)..." : "AI ile karikatür üret"}
+            </button>
             <label className="block w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black font-semibold text-sm cursor-pointer">
               <Upload className={uploading ? "w-4 h-4 spin" : "w-4 h-4"} />
-              {uploading ? "Yükleniyor..." : "Resim seç (PNG/JPG/WEBP)"}
+              {uploading ? "Yükleniyor..." : "Dosyadan yükle"}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"

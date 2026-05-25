@@ -34,6 +34,7 @@ from apps.ingestion.runner import run_ingestion
 from apps.scenario.generator import generate_scenario
 from apps.scenario.scorer import score_news_and_save
 from apps.video.renderer import render_scenario
+from apps.visual import generate_character_image
 from shared.config import DATA_DIR, settings
 from shared.db.base import session_scope
 from shared.db.models import (
@@ -730,6 +731,88 @@ def patch_character(character_id: int, req: CharacterUpdateRequest) -> Character
             c.personality = req.personality
         if req.catchphrases is not None:
             c.catchphrases = req.catchphrases
+        s.flush()
+        return _character_to_out(c)
+
+
+GENERATE_BATCH_STATE: dict = {
+    "running": False,
+    "total": 0,
+    "completed": 0,
+    "current_name": None,
+    "errors": [],
+}
+
+
+@app.post("/api/character-batch/generate-missing")
+def generate_missing_images(background: BackgroundTasks) -> dict:
+    """Resmi olmayan tüm karakterler için DALL-E ile karikatür üret (~$0.04/karakter)."""
+    if GENERATE_BATCH_STATE["running"]:
+        return {"status": "already_running", **GENERATE_BATCH_STATE}
+
+    with session_scope() as s:
+        missing = s.scalars(
+            select(Character.id).where(Character.image_url.is_(None))
+        ).all()
+        ids = list(missing)
+
+    if not ids:
+        return {"status": "empty", "message": "Tüm karakterlerin resmi var"}
+
+    GENERATE_BATCH_STATE.update({
+        "running": True,
+        "total": len(ids),
+        "completed": 0,
+        "current_name": None,
+        "errors": [],
+    })
+
+    def _run() -> None:
+        for cid in ids:
+            with session_scope() as ss:
+                c = ss.get(Character, cid)
+                if not c:
+                    continue
+                GENERATE_BATCH_STATE["current_name"] = c.name
+                try:
+                    out_path = generate_character_image(c)
+                    c.image_url = f"character_images/{out_path.name}"
+                    if not c.mouth_box:
+                        c.mouth_box = {"x": 0.40, "y": 0.62, "w": 0.20, "h": 0.07}
+                    ss.flush()
+                    GENERATE_BATCH_STATE["completed"] += 1
+                except Exception as exc:
+                    GENERATE_BATCH_STATE["errors"].append({"id": cid, "name": c.name, "error": str(exc)[:200]})
+                    log.exception(f"DALL-E batch hata: {c.name}")
+        GENERATE_BATCH_STATE["running"] = False
+        GENERATE_BATCH_STATE["current_name"] = None
+        log.info(f"[bold green]Batch tamam[/] {GENERATE_BATCH_STATE['completed']}/{len(ids)}")
+
+    background.add_task(_run)
+    return {"status": "started", "total": len(ids)}
+
+
+@app.get("/api/character-batch/generate-status")
+def generate_status() -> dict:
+    return GENERATE_BATCH_STATE
+
+
+@app.post("/api/characters/{character_id}/generate")
+def generate_character_image_endpoint(character_id: int) -> CharacterOut:
+    """OpenAI DALL-E 3 ile karakter karikatürü üret (~$0.04)."""
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter bulunamadı")
+        try:
+            out_path = generate_character_image(c)
+        except Exception as exc:
+            log.exception("DALL-E hata")
+            raise HTTPException(500, f"Üretilemedi: {exc}")
+
+        c.image_url = f"character_images/{out_path.name}"
+        if not c.mouth_box:
+            c.mouth_box = {"x": 0.40, "y": 0.62, "w": 0.20, "h": 0.07}
         s.flush()
         return _character_to_out(c)
 

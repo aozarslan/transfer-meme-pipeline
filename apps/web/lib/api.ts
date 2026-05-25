@@ -202,6 +202,12 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify(patch),
       }),
+    generateImage: (id: number) =>
+      request<Character>(`/characters/${id}/generate`, { method: "POST" }),
+    generateMissing: () =>
+      request<{ status: string; total?: number }>(`/character-batch/generate-missing`, { method: "POST" }),
+    batchStatus: () =>
+      request<{ running: boolean; total: number; completed: number; current_name: string | null; errors: { name: string; error: string }[] }>(`/character-batch/generate-status`),
     uploadImage: async (id: number, file: File): Promise<Character> => {
       const fd = new FormData();
       fd.append("file", file);
