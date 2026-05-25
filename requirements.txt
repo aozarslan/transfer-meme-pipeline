@@ -1,0 +1,32 @@
+# Core
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+python-dotenv==1.0.1
+
+# HTTP & scraping
+httpx==0.28.1
+feedparser==6.0.11
+beautifulsoup4==4.12.3
+lxml==5.3.0
+
+# Database
+sqlalchemy==2.0.36
+alembic==1.14.0
+# psycopg2-binary==2.9.10  # prod için Postgres - lazım olduğunda aç
+
+# LLM
+openai==1.59.7
+anthropic==0.42.0  # ilerde
+
+# CLI & utils
+click==8.1.8
+rich==13.9.4
+pyyaml==6.0.2
+python-dateutil==2.9.0
+
+# Dev
+pytest==8.3.4
+pytest-asyncio==0.25.0
+ruff==0.8.4

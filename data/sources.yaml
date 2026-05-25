@@ -1,0 +1,79 @@
+# Haber kaynakları.
+#
+# RSS feed'leri standart. URL'leri ilk ingestion'da doğrulanır;
+# yanıt vermeyenler "enabled=false" yapılır.
+#
+# Twitter için "handle" alanı tweet çekmek için kullanılır.
+
+rss:
+  - name: NTV Spor
+    url: https://www.ntv.com.tr/spor.rss
+
+  - name: Fanatik
+    url: https://www.fanatik.com.tr/rss/anasayfa.xml
+
+  - name: Sporx
+    url: https://www.sporx.com/rss/anasayfa.xml
+
+  - name: Hürriyet Spor
+    url: https://www.hurriyet.com.tr/rss/spor
+
+  - name: Sabah Spor
+    url: https://www.sabah.com.tr/rss/spor.xml
+
+  - name: TRT Spor
+    url: https://www.trtspor.com.tr/rss
+
+  - name: A Spor
+    url: https://www.aspor.com.tr/rss/anasayfa.xml
+
+# HTML scraping gereken (RSS'i olmayan/güvenilmez olan) siteler.
+# Her biri için apps/ingestion/scrapers/sites/<name>.py modülü yazılır.
+html:
+  - name: NeoSpor
+    url: https://www.neospor.com/
+
+  - name: Fotomaç
+    url: https://www.fotomac.com.tr/
+
+  - name: Vole
+    url: https://www.vole.com.tr/
+
+  - name: Vole+
+    url: https://www.voleplus.com.tr/
+
+# Twitter / X kaynaklar — transfer muhabirleri.
+# Handle'lar Twitter API veya Apify scraper ile çekilir.
+twitter:
+  - name: Sercan Hamzaoğlu
+    handle: sercanhamzaoglu
+
+  - name: Erdem Akbaş
+    handle: erdmakbas
+
+  - name: Kaya Temel
+    handle: kayatemel
+
+  - name: Murat Aşık
+    handle: muratasikoffi
+
+  - name: İbrahim Seten
+    handle: ibrahimseten
+
+  - name: Ahmet Konanç
+    handle: ahmetkonanc
+
+  - name: Yakup Çınar
+    handle: cinaryakup
+
+  - name: Haluk Yürekli
+    handle: halukyurekli
+
+  - name: Ali Naci Küçük
+    handle: alinacikucuk
+
+  - name: Süleyman Rodop
+    handle: suleymanrodop
+
+  - name: Emre Kaplan
+    handle: emrekaplan

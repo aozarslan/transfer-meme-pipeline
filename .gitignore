@@ -1,0 +1,58 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+credentials.json
+service-account.json
+
+# Data & artifacts
+data/cache/
+data/output/
+data/raw/
+*.db
+*.sqlite
+*.sqlite3
+storage/
+media/
+*.mp4
+*.mov
+*.wav
+*.mp3
+
+# Node (frontend)
+node_modules/
+.next/
+out/
+build/
+dist/
+
+# Editor & OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
