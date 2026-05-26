@@ -56,6 +56,8 @@ export type Scene = {
   word_boundaries?: WordBoundary[];
   /** Frame başına audio RMS amplitude (0-1) — gerçek lip-sync kaynağı */
   audio_amplitudes?: number[];
+  /** Sahne tipi (act structure). LLM doldurur, kamera+SFX bunu kullanır. */
+  scene_type?: "intro" | "build" | "climax" | "twist" | "outro";
   /** Karakter gerçek resmi varsa (publicDir altında relatif path) */
   character_image_url?: string;
   /** Resim varsa ağız bölgesi (0-1 normalize) */

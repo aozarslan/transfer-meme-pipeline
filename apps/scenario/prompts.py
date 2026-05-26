@@ -396,7 +396,9 @@ HIKAYE_JSON_SCHEMA = """
       "camera": "wide|medium|close|tracking",
       "duration_ms": "integer (3000-6000)",
       "emotion": "dramatik|alaycı|hüzünlü|hararetli|sakin|şaşkın|sinirli|tutkulu",
-      "gesture": "nod|shake|point|shrug|raise-fist|facepalm|laugh"
+      "gesture": "nod|shake|point|shrug|raise-fist|facepalm|laugh|head_turn|wave|shoulder_shake|throw|sit_down|stand_up|eye_roll|head_back|shocked|panic",
+      "scene_type": "intro|build|climax|twist|outro (3-perde: ilk 1-2 sahne intro, orta build, 1 climax, 1-2 twist, son outro)",
+      "visual_note": "string (FIZIKSEL aksiyon: 'masa devrilir, kahve döküler' veya 'VISUAL GAG: para fışkırıyor')"
     }
   ],
   "caption": "string",

@@ -144,22 +144,42 @@ const HikayeScene: React.FC<{
   // --- KAMERA EFEKTLERİ (sinematik) ---
   // Sahne süresince push-in (yavaş yakınlaşma)
   const camProgress = Math.min(frame / Math.max(durationFrames, 1), 1);
+
+  // Scene_type'a göre kamera preset (act structure)
+  const isClimax = scene.scene_type === "climax";
+  const isTwist = scene.scene_type === "twist";
+  const isOutro = scene.scene_type === "outro";
+
   const cameraScale = (() => {
-    if (scene.camera === "close") return interpolate(camProgress, [0, 1], [1.05, 1.18]);  // sürekli yakınlaş
-    if (scene.camera === "wide") return interpolate(camProgress, [0, 1], [1.0, 1.03]);     // sabit
+    // Twist: dramatik close-up zoom
+    if (isTwist) return interpolate(camProgress, [0, 1], [1.0, 1.25]);
+    // Climax: agresif push-in
+    if (isClimax) return interpolate(camProgress, [0, 1], [1.08, 1.20]);
+    // Outro: zoom-out (kapanış)
+    if (isOutro) return interpolate(camProgress, [0, 1], [1.10, 0.95]);
+    // Camera prop varsa onu kullan
+    if (scene.camera === "close") return interpolate(camProgress, [0, 1], [1.05, 1.18]);
+    if (scene.camera === "wide") return interpolate(camProgress, [0, 1], [1.0, 1.03]);
     if (scene.camera === "tracking") return interpolate(camProgress, [0, 1], [1.02, 1.08]);
     return interpolate(camProgress, [0, 1], [1.02, 1.10]);  // medium default
   })();
-  // Tracking camera → yatay pan
-  const cameraPanX = scene.camera === "tracking"
-    ? interpolate(camProgress, [0, 1], [-30, 30])
-    : 0;
-  // Emotion bazlı kamera shake
-  const shakeEmotion = scene.emotion === "hararetli" || scene.emotion === "sinirli";
-  const cameraShakeX = shakeEmotion ? Math.sin(frame * 1.4) * 4 : 0;
-  const cameraShakeY = shakeEmotion ? Math.cos(frame * 1.2) * 3 : 0;
+  // Tracking camera VEYA outro → yatay pan
+  const cameraPanX = (() => {
+    if (isOutro) return interpolate(camProgress, [0, 1], [0, 60]);  // dolly out
+    if (scene.camera === "tracking") return interpolate(camProgress, [0, 1], [-30, 30]);
+    return 0;
+  })();
+  // Emotion bazlı kamera shake + scene_type CLIMAX shake
+  const shakeEmotion = scene.emotion === "hararetli" || scene.emotion === "sinirli" || isClimax;
+  const shakeAmp = isClimax ? 8 : 4;
+  const cameraShakeX = shakeEmotion ? Math.sin(frame * 1.4) * shakeAmp : 0;
+  const cameraShakeY = shakeEmotion ? Math.cos(frame * 1.2) * (shakeAmp * 0.75) : 0;
   // İlk sahne entry: hafif zoom out (drama)
   const entryZoom = interpolate(frame, [0, 6], [1.08, 1.0], { extrapolateRight: "clamp" });
+  // Twist anı için saturate/vignette
+  const twistDramaEnter = isTwist
+    ? interpolate(frame, [0, 10], [0.7, 1.0], { extrapolateRight: "clamp" })
+    : 1;
 
   return (
     <AbsoluteFill
