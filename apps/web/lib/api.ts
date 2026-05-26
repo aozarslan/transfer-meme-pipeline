@@ -241,6 +241,19 @@ export const api = {
       scored_24h: number; avg_viral_score: number;
       active_characters: number;
     }>(`/analytics/summary`),
+    performance: (days = 7) =>
+      request<{
+        days: number;
+        render: {
+          total: number; success: number; errors: number;
+          success_rate: number; avg_duration_s: number; total_render_minutes: number;
+          slowest: Array<{ id: number; target_id: number | null; duration_s: number; created_at: string | null }>;
+        };
+        scenario_generation: {
+          total: number; success: number; errors: number; avg_duration_s: number;
+        };
+        errors_by_kind: Array<{ kind: string; count: number }>;
+      }>(`/analytics/performance?days=${days}`),
     newsInflow: (hours = 48) =>
       request<{ hours: number; series: Array<{ hour: string; count: number }> }>(
         `/analytics/news-inflow?hours=${hours}`
@@ -364,6 +377,7 @@ export const api = {
       }),
     bulkDownloadUrl: (ids: number[]) =>
       `${API_BASE}/scenarios/bulk-download?ids=${ids.join(",")}`,
+    exportUrl: (id: number) => `${API_BASE}/scenarios/${id}/export`,
     regenScene: (id: number, sceneIdx: number, hint?: string) =>
       request<{ scene: Scene; scene_idx: number }>(
         `/scenarios/${id}/scenes/${sceneIdx}/regenerate`,
@@ -400,6 +414,26 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify(patch),
       }),
+    create: (data: {
+      name: string;
+      club_name?: string;
+      role?: string;
+      personality?: string;
+      catchphrases?: string[];
+      visual_features?: string;
+      era?: string;
+      auto_generate_image?: boolean;
+    }) =>
+      request<Character>(`/characters`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    suggest: (days = 14) =>
+      request<{
+        total_scanned_news: number;
+        total_persons_extracted: number;
+        suggestions: Array<{ name: string; mentions: number }>;
+      }>(`/characters/suggest?days=${days}`, { method: "POST" }),
     generateImage: (id: number) =>
       request<Character>(`/characters/${id}/generate`, { method: "POST" }),
     generateMissing: () =>

@@ -13,11 +13,14 @@ const GROUPS: ShortcutGroup[] = [
   {
     title: "Genel",
     items: [
+      { keys: ["⌘+K"], label: "Komut paleti" },
       { keys: ["?"], label: "Kısayolları göster" },
       { keys: ["/", "f"], label: "Aramaya odaklan" },
       { keys: ["g", "h"], label: "Dashboard" },
       { keys: ["g", "n"], label: "Haberler" },
       { keys: ["g", "s"], label: "Senaryolar" },
+      { keys: ["g", "t"], label: "Trendler" },
+      { keys: ["g", "l"], label: "Loglar" },
       { keys: ["g", "a"], label: "Galeri" },
       { keys: ["g", "c"], label: "Kulüpler" },
       { keys: ["Esc"], label: "Kapat / iptal" },

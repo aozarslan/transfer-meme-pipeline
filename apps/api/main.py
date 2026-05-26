@@ -49,6 +49,7 @@ from shared.db.models import (
     Source,
 )
 from shared.utils.logging import get_logger
+from shared.utils.run_log import log_run
 
 log = get_logger(__name__)
 
@@ -244,6 +245,19 @@ class CharacterUpdateRequest(BaseModel):
     visual_features: str | None = None
     personality: str | None = None
     catchphrases: list[str] | None = None
+    is_active: bool | None = None
+    era: str | None = None
+
+
+class CharacterCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    club_name: str | None = None
+    role: str | None = None
+    personality: str | None = None
+    catchphrases: list[str] | None = None
+    visual_features: str | None = None
+    era: str | None = "guncel"
+    auto_generate_image: bool = False
 
 
 # ============ Stats ============
@@ -403,6 +417,78 @@ def analytics_scenario_templates() -> dict:
             key = t.value if hasattr(t, "value") else str(t)
             counts[key] = counts.get(key, 0) + 1
     return {"buckets": [{"template": k, "count": v} for k, v in sorted(counts.items(), key=lambda kv: -kv[1])]}
+
+
+@app.get("/api/analytics/performance")
+def analytics_performance(days: int = Query(7, ge=1, le=30)) -> dict:
+    """Render + LLM performans metrikleri.
+
+    - Ortalama render süresi
+    - Render success rate
+    - Hata sayısı (kind bazlı)
+    - En uzun süren render'lar
+    """
+    from shared.db.models import RunLog
+    cutoff = datetime.utcnow() - timedelta(days=days)
+    with session_scope() as s:
+        # Render istatistik
+        renders = s.scalars(
+            select(RunLog).where(RunLog.created_at >= cutoff).where(RunLog.kind == "render")
+        ).all()
+        render_ok = [r for r in renders if r.status == "ok" and r.duration_ms]
+        render_err = [r for r in renders if r.status == "error"]
+
+        avg_render_ms = (sum(r.duration_ms for r in render_ok) / len(render_ok)) if render_ok else 0
+        total_render_minutes = sum(r.duration_ms for r in render_ok) / 60000.0
+
+        # Slowest renders
+        slowest = sorted(render_ok, key=lambda r: -(r.duration_ms or 0))[:5]
+
+        # Scenario stats
+        scenarios = s.scalars(
+            select(RunLog).where(RunLog.created_at >= cutoff).where(RunLog.kind == "scenario")
+        ).all()
+        scenario_ok = [r for r in scenarios if r.status == "ok"]
+        scenario_err = [r for r in scenarios if r.status == "error"]
+        avg_scenario_ms = (sum(r.duration_ms for r in scenario_ok if r.duration_ms) / len(scenario_ok)) if scenario_ok else 0
+
+        # Hata kind dağılımı
+        all_errors = s.scalars(
+            select(RunLog).where(RunLog.created_at >= cutoff).where(RunLog.status == "error")
+        ).all()
+        error_by_kind: dict[str, int] = {}
+        for r in all_errors:
+            error_by_kind[r.kind] = error_by_kind.get(r.kind, 0) + 1
+
+        return {
+            "days": days,
+            "render": {
+                "total": len(renders),
+                "success": len(render_ok),
+                "errors": len(render_err),
+                "success_rate": round(len(render_ok) / max(1, len(renders)) * 100, 1),
+                "avg_duration_s": round(avg_render_ms / 1000, 1),
+                "total_render_minutes": round(total_render_minutes, 1),
+                "slowest": [
+                    {
+                        "id": r.id,
+                        "target_id": r.target_id,
+                        "duration_s": round((r.duration_ms or 0) / 1000, 1),
+                        "created_at": r.created_at.isoformat() if r.created_at else None,
+                    }
+                    for r in slowest
+                ],
+            },
+            "scenario_generation": {
+                "total": len(scenarios),
+                "success": len(scenario_ok),
+                "errors": len(scenario_err),
+                "avg_duration_s": round(avg_scenario_ms / 1000, 1),
+            },
+            "errors_by_kind": [
+                {"kind": k, "count": v} for k, v in sorted(error_by_kind.items(), key=lambda x: -x[1])
+            ],
+        }
 
 
 @app.get("/api/analytics/summary")
@@ -1410,6 +1496,73 @@ def render_queue_status() -> dict:
     return RENDER_QUEUE_STATE
 
 
+@app.get("/api/scenarios/{scenario_id}/export")
+def export_scenario(scenario_id: int) -> StreamingResponse:
+    """Tek senaryo paketi: video + thumbnail + caption.json + scenes.json — zip."""
+    import io
+    import json as json_mod
+    import zipfile
+
+    with session_scope() as s:
+        sc = s.get(Scenario, scenario_id)
+        if not sc:
+            raise HTTPException(404, "Senaryo yok")
+
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+            # Video
+            video = _video_path_for(scenario_id)
+            if video.exists():
+                zf.write(video, "video.mp4")
+
+            # Thumbnail
+            thumb = _thumbnail_path_for(scenario_id)
+            if thumb and thumb.exists():
+                zf.write(thumb, "thumbnail.jpg")
+
+            # Metadata + scenes
+            metadata = {
+                "id": sc.id,
+                "title": sc.title,
+                "template": sc.template.value,
+                "duration_seconds": sc.duration_seconds,
+                "status": sc.status.value,
+                "created_at": sc.created_at.isoformat() if sc.created_at else None,
+                "model": sc.model,
+                "humor_level": sc.humor_level,
+                "news_title": sc.news.title if sc.news else None,
+            }
+            zf.writestr("metadata.json", json_mod.dumps(metadata, ensure_ascii=False, indent=2))
+            zf.writestr("scenes.json", json_mod.dumps(sc.scenes or [], ensure_ascii=False, indent=2))
+
+            # Caption + hashtags varsa LLM ile üret
+            try:
+                from apps.scenario.caption_suggester import suggest_caption
+                caption_data = suggest_caption(sc)
+                zf.writestr("caption.json", json_mod.dumps(caption_data, ensure_ascii=False, indent=2))
+                # Plain text de
+                caption_txt = (
+                    f"{caption_data.get('caption', '')}\n\n"
+                    f"{' '.join(caption_data.get('hashtags', []))}\n\n"
+                    f"En iyi paylaşım: {caption_data.get('best_time', 'akşam')}"
+                )
+                zf.writestr("caption.txt", caption_txt)
+            except Exception as exc:
+                log.warning(f"Export caption üretilemedi: {exc}")
+                zf.writestr("caption.json", "{}")
+
+        buffer.seek(0)
+        safe_title = "".join(c if c.isalnum() or c in "_-" else "_" for c in sc.title)[:50]
+
+    return StreamingResponse(
+        iter([buffer.getvalue()]),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="scenario_{scenario_id}_{safe_title}.zip"',
+        },
+    )
+
+
 @app.get("/api/scenarios/bulk-download")
 def bulk_download_scenarios(ids: str = Query(...)) -> StreamingResponse:
     """Birden çok senaryonun video dosyalarını zip olarak indir.
@@ -1585,6 +1738,64 @@ def list_characters(club: str | None = None) -> list[CharacterOut]:
             query = query.join(Club).where(Club.name == club)
         rows = s.scalars(query.order_by(Character.name)).all()
         return [_character_to_out(c) for c in rows]
+
+
+@app.post("/api/characters")
+def create_character(req: CharacterCreateRequest, background: BackgroundTasks) -> CharacterOut:
+    """Yeni karakter ekle. auto_generate_image=True ise arka planda DALL-E ile görsel üret."""
+    with session_scope() as s:
+        # Aynı isim varsa hata
+        existing = s.scalar(select(Character).where(Character.name == req.name))
+        if existing:
+            raise HTTPException(409, f"{req.name} zaten kayıtlı (id={existing.id})")
+
+        # Club lookup
+        club_obj = None
+        if req.club_name:
+            club_obj = s.scalar(select(Club).where(Club.name == req.club_name))
+            if not club_obj:
+                raise HTTPException(400, f"Kulüp bulunamadı: {req.club_name}")
+
+        c = Character(
+            name=req.name,
+            club_id=club_obj.id if club_obj else None,
+            role=req.role,
+            personality=req.personality,
+            catchphrases=req.catchphrases,
+            visual_features=req.visual_features,
+            era=req.era or "guncel",
+            is_active=True,
+        )
+        s.add(c)
+        s.flush()
+        char_id = c.id
+        out = _character_to_out(c)
+
+    if req.auto_generate_image:
+        # Arka planda DALL-E + mouth detect
+        def _gen() -> None:
+            try:
+                from apps.visual import generate_character_image, detect_mouth_box
+                from pathlib import Path
+                with session_scope() as ss:
+                    ch = ss.get(Character, char_id)
+                    if not ch:
+                        return
+                    path = generate_character_image(ch)
+                    ch.image_url = f"character_images/{char_id}.png"
+                    try:
+                        ch.mouth_box = detect_mouth_box(Path(f"data/character_images/{char_id}.png"))
+                    except Exception as exc:
+                        log.warning(f"Mouth detect hata #{char_id}: {exc}")
+                    log.info(f"[green]✓ Karakter #{char_id} ({req.name}) görseli hazır[/]")
+            except Exception as exc:
+                log.warning(f"Karakter #{char_id} görsel üretimi hata: {exc}")
+                log_run(kind="character_gen", status="error", target_type="character",
+                       target_id=char_id, message=str(exc))
+
+        background.add_task(_gen)
+
+    return out
 
 
 @app.get("/api/characters/{character_id}")

@@ -4,6 +4,7 @@ import { MobileNav } from "@/components/MobileNav";
 import { ToastProvider } from "@/components/Toast";
 import { ShortcutHelp } from "@/components/ShortcutHelp";
 import { GlobalShortcuts } from "@/components/GlobalShortcuts";
+import { CommandPalette } from "@/components/CommandPalette";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ToastProvider>
           <GlobalShortcuts />
           <ShortcutHelp />
+          <CommandPalette />
           <Sidebar />
           <MobileNav />
           <main className="md:ml-64 min-h-screen pt-14 md:pt-0">
