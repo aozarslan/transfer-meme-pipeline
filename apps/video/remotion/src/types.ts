@@ -11,6 +11,33 @@ export type WordBoundary = {
 
 export type Gesture = "nod" | "shake" | "point" | "shrug" | "raise-fist" | "facepalm" | "laugh";
 
+export type Location =
+  | "ofis"
+  | "stadyum"
+  | "telefon"
+  | "havaalani"
+  | "ucak"
+  | "ev"
+  | "restoran"
+  | "banka"
+  | "sokak"
+  | "rop";
+
+export type Action =
+  | "konusuyor"
+  | "telefonda"
+  | "yuruyor"
+  | "para_sayiyor"
+  | "valiz_cekiyor"
+  | "ucaga_biniyor"
+  | "el_sikisiyor"
+  | "masa_yumrukluyor"
+  | "oturuyor"
+  | "facepalm"
+  | "imza_atiyor";
+
+export type Camera = "wide" | "medium" | "close" | "tracking";
+
 export type Scene = {
   scene_id: number;
   character: string;
@@ -30,6 +57,13 @@ export type Scene = {
   character_image_url?: string;
   /** Resim varsa ağız bölgesi (0-1 normalize) */
   character_mouth_box?: { x: number; y: number; w: number; h: number };
+  // === HIKAYE şablonu için ek alanlar ===
+  language?: string;       // "tr"|"en"|"pt"|"ar"|...
+  subtitle_tr?: string;    // yabancı dilse Türkçe altyazı
+  location?: Location;
+  action?: Action;
+  prop?: string;
+  camera?: Camera;
 };
 
 export type ScenarioProps = {

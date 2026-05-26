@@ -36,6 +36,7 @@ COMPOSITION_IDS = {
     ScenarioTemplate.KULUP_TOPLANTISI: "kulup-toplantisi",
     ScenarioTemplate.IC_SES: "ic-ses",
     ScenarioTemplate.PART_SERISI: "part-serisi",
+    ScenarioTemplate.HIKAYE: "hikaye",
 }
 
 
@@ -313,6 +314,7 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
         ScenarioTemplate.IC_SES: "DÜŞÜNCELER",
         ScenarioTemplate.TARAFTAR_REAKSIYON: "TARAFTAR DİYOR",
         ScenarioTemplate.PART_SERISI: "BÖLÜM 1",
+        ScenarioTemplate.HIKAYE: "HİKAYE",
     }
 
     return {

@@ -4,6 +4,7 @@ import { IcSes } from "./templates/IcSes";
 import { KulupToplantisi } from "./templates/KulupToplantisi";
 import { PartSerisi } from "./templates/PartSerisi";
 import { TaraftarReaksiyon } from "./templates/TaraftarReaksiyon";
+import { Hikaye } from "./templates/Hikaye";
 import type { ScenarioProps } from "./types";
 
 const DEMO_PROPS: ScenarioProps = {
@@ -68,6 +69,12 @@ export const RemotionRoot = () => (
     <Composition
       id="part-serisi"
       component={PartSerisi}
+      durationInFrames={durationFromScenes(DEMO_PROPS)}
+      {...commonCompositionConfig}
+    />
+    <Composition
+      id="hikaye"
+      component={Hikaye}
       durationInFrames={durationFromScenes(DEMO_PROPS)}
       {...commonCompositionConfig}
     />
