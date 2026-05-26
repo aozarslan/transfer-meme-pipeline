@@ -1,0 +1,40 @@
+# FastAPI backend image
+FROM python:3.13-slim
+
+# System deps (ffmpeg render için)
+RUN apt-get update && apt-get install -y \
+    ffmpeg \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Python deps
+COPY requirements.txt* ./
+RUN pip install --no-cache-dir \
+    fastapi[standard] \
+    uvicorn[standard] \
+    sqlalchemy \
+    pydantic-settings \
+    openai \
+    edge-tts \
+    feedparser \
+    beautifulsoup4 \
+    pillow \
+    requests \
+    rich \
+    click
+
+COPY apps ./apps
+COPY shared ./shared
+COPY scripts ./scripts
+
+# Data dir (volume mount edilecek)
+RUN mkdir -p /app/data
+
+ENV PYTHONPATH=/app
+ENV DATABASE_URL=sqlite:////app/data/transferhaberleri.db
+
+EXPOSE 8000
+
+CMD ["python", "-m", "uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1329,6 +1329,60 @@ def render_queue_status() -> dict:
     return RENDER_QUEUE_STATE
 
 
+@app.get("/api/scenarios/bulk-download")
+def bulk_download_scenarios(ids: str = Query(...)) -> StreamingResponse:
+    """Birden çok senaryonun video dosyalarını zip olarak indir.
+
+    ids: virgülle ayrılmış senaryo id'leri (?ids=12,13,14)
+    """
+    import io
+    import zipfile
+
+    try:
+        id_list = [int(x.strip()) for x in ids.split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(400, "Geçersiz id listesi")
+
+    if not id_list:
+        raise HTTPException(400, "id listesi boş")
+    if len(id_list) > 30:
+        raise HTTPException(400, "En fazla 30 video bir kerede")
+
+    buffer = io.BytesIO()
+    added = 0
+    skipped = []
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        with session_scope() as s:
+            for sid in id_list:
+                sc = s.get(Scenario, sid)
+                if not sc:
+                    skipped.append(f"#{sid} bulunamadı")
+                    continue
+                video = _video_path_for(sid)
+                if not video.exists():
+                    skipped.append(f"#{sid} render edilmemiş")
+                    continue
+                # Safe filename (titles içinde özel karakter olabilir)
+                safe_title = "".join(c if c.isalnum() or c in "_- " else "_" for c in sc.title)[:60]
+                arcname = f"{sid}_{safe_title}.mp4"
+                zf.write(video, arcname)
+                added += 1
+
+    if added == 0:
+        raise HTTPException(404, f"Hiç video yok. Atlanan: {'; '.join(skipped[:5])}")
+
+    buffer.seek(0)
+    return StreamingResponse(
+        iter([buffer.getvalue()]),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="senaryolar_{added}.zip"',
+            "X-Added": str(added),
+            "X-Skipped": str(len(skipped)),
+        },
+    )
+
+
 class BulkScenarioAction(BaseModel):
     ids: list[int]
     action: Literal["approve", "reject", "draft", "delete"]

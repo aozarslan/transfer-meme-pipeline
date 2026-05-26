@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Film, Eye, Plus, Zap, CheckCircle2, Check, X, Trash2 } from "lucide-react";
+import { Film, Eye, Plus, Zap, CheckCircle2, Check, X, Trash2, Download } from "lucide-react";
 import { api, type ScenarioItem, type RenderQueueStatus } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 import { useToast } from "@/components/Toast";
@@ -297,6 +297,14 @@ export default function ScenariosPage() {
           >
             Taslak
           </button>
+          <a
+            href={api.scenarios.bulkDownloadUrl(Array.from(selected))}
+            download
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-300 text-xs font-semibold"
+            title="Seçili videoları ZIP olarak indir"
+          >
+            <Download className="w-3.5 h-3.5" /> İndir
+          </a>
           <button
             onClick={() => bulk("delete")}
             disabled={busy}

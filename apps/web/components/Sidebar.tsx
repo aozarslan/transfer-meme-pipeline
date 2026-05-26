@@ -12,6 +12,7 @@ import {
   ImageIcon,
   Keyboard,
   TrendingUp,
+  ScrollText,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -22,6 +23,7 @@ const NAV = [
   { href: "/trends", label: "Trendler", icon: TrendingUp, hint: "g t" },
   { href: "/clubs", label: "Kulüpler", icon: Users, hint: "g c" },
   { href: "/assets", label: "Galeri", icon: ImageIcon, hint: "g a" },
+  { href: "/logs", label: "Loglar", icon: ScrollText, hint: "g l" },
   { href: "/settings", label: "Ayarlar", icon: Settings, hint: "g ," },
 ];
 

@@ -259,6 +259,29 @@ export const api = {
       request<{ buckets: Array<{ template: string; count: number }> }>(`/analytics/scenario-templates`),
   },
 
+  runLogs: {
+    list: (params?: { kind?: string; status?: string; limit?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.kind) q.set("kind", params.kind);
+      if (params?.status) q.set("status", params.status);
+      if (params?.limit) q.set("limit", String(params.limit));
+      return request<{
+        total: number;
+        items: Array<{
+          id: number; kind: string; status: string;
+          target_type: string | null; target_id: number | null;
+          message: string | null; duration_ms: number | null;
+          created_at: string | null;
+        }>;
+      }>(`/run-logs?${q}`);
+    },
+    summary: (hours = 24) =>
+      request<{
+        hours: number; total_ok: number; total_errors: number;
+        by_kind: Array<{ kind: string; ok: number; error: number; other: number }>;
+      }>(`/run-logs/summary?hours=${hours}`),
+  },
+
   health: () => request<{
     overall: "ok" | "warning" | "error";
     errors: number;
@@ -339,6 +362,8 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ ids, action }),
       }),
+    bulkDownloadUrl: (ids: number[]) =>
+      `${API_BASE}/scenarios/bulk-download?ids=${ids.join(",")}`,
     regenScene: (id: number, sceneIdx: number, hint?: string) =>
       request<{ scene: Scene; scene_idx: number }>(
         `/scenarios/${id}/scenes/${sceneIdx}/regenerate`,
