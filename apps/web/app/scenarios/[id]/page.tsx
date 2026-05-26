@@ -380,7 +380,7 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               <SceneTimeline scenes={scenario.scenes} accent="#fbbf24" />
               {scenario.scenes.map((sc, idx) => (
                 <div key={sc.scene_id} id={`scene-${sc.scene_id}`}>
-                  <SceneViewCard scene={sc} scenarioId={scenarioId} sceneIdx={idx} />
+                  <SceneViewCard scene={sc} scenarioId={scenarioId} sceneIdx={idx} hasVideo={scenario.has_video} />
                 </div>
               ))}
             </>
@@ -497,14 +497,41 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               Video
             </h3>
             {scenario.has_video ? (
+              <>
               <video
                 key={videoBust}
+                id={`scenario-video-${scenarioId}`}
                 controls
                 playsInline
                 src={`${api.scenarios.videoUrl(scenarioId)}?v=${videoBust}`}
                 className="w-full bg-black"
                 style={{ aspectRatio: "9/16" }}
               />
+              <div className="px-3 py-2 flex flex-wrap gap-1 border-t border-[var(--color-border)]">
+                {scenario.scenes.map((sc, idx) => {
+                  const cumulativeMs = scenario.scenes
+                    .slice(0, idx)
+                    .reduce((sum, s) => sum + s.duration_ms, 0);
+                  const startS = cumulativeMs / 1000;
+                  return (
+                    <button
+                      key={sc.scene_id}
+                      onClick={() => {
+                        const el = document.getElementById(`scenario-video-${scenarioId}`) as HTMLVideoElement | null;
+                        if (el) {
+                          el.currentTime = startS;
+                          el.play().catch(() => {/* ignore */});
+                        }
+                      }}
+                      title={`${sc.character} — ${sc.dialog.slice(0, 50)}`}
+                      className="text-[10px] px-2 py-1 rounded bg-[var(--color-surface-2)] hover:bg-[var(--color-accent)] hover:text-black font-mono"
+                    >
+                      #{sc.scene_id} {startS.toFixed(1)}s
+                    </button>
+                  );
+                })}
+              </div>
+              </>
             ) : (
               <div className="aspect-[9/16] bg-black/40 flex flex-col items-center justify-center text-[var(--color-text-muted)] text-sm p-6">
                 <Play className="w-10 h-10 mb-3 opacity-30" />
@@ -565,7 +592,7 @@ function StoryboardCard({ scene, characters }: { scene: Scene; characters: Chara
 }
 
 // --- Read-only sahne kartı (audio preview ile) ---
-function SceneViewCard({ scene, scenarioId, sceneIdx }: { scene: Scene; scenarioId: number; sceneIdx: number }) {
+function SceneViewCard({ scene, scenarioId, sceneIdx, hasVideo }: { scene: Scene; scenarioId: number; sceneIdx: number; hasVideo?: boolean }) {
   const toast = useToast();
   const [playing, setPlaying] = useState(false);
   const playAudio = () => {
@@ -587,11 +614,21 @@ function SceneViewCard({ scene, scenarioId, sceneIdx }: { scene: Scene; scenario
       isStory ? "border-purple-500/30" : "border-[var(--color-border)]"
     }`}>
       <div className="flex items-center gap-3 mb-2">
+        {hasVideo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={api.scenarios.sceneThumbnailUrl(scenarioId, sceneIdx)}
+            alt={`Sahne ${scene.scene_id}`}
+            className="w-12 h-20 rounded object-cover border border-[var(--color-border)] shrink-0"
+            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+          />
+        ) : (
         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
           isStory ? "bg-purple-500/15 text-purple-300" : "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
         }`}>
           {scene.scene_id}
         </div>
+        )}
         <div className="flex-1 min-w-0">
           <div className="font-bold text-sm flex items-center gap-1.5 flex-wrap">
             {scene.character}

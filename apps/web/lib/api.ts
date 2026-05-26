@@ -373,6 +373,8 @@ export const api = {
     thumbnailUrl: (id: number) => `${API_BASE}/scenarios/${id}/thumbnail`,
     sceneAudioUrl: (id: number, sceneIdx: number) =>
       `${API_BASE}/scenarios/${id}/scenes/${sceneIdx}/audio`,
+    sceneThumbnailUrl: (id: number, sceneIdx: number) =>
+      `${API_BASE}/scenarios/${id}/scenes/${sceneIdx}/thumbnail`,
   },
 
   clubs: { list: () => request<Club[]>(`/clubs`) },

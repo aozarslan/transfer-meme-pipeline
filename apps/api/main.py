@@ -705,6 +705,17 @@ def news_tag_stats() -> dict:
 
 # ============ Character relationships ============
 
+@app.post("/api/characters/suggest")
+def suggest_characters_endpoint(days: int = Query(14, ge=1, le=30)) -> dict:
+    """Son N günde haberlerde geçen ama DB'de olmayan isimleri öner."""
+    from apps.scenario.character_suggester import suggest_missing_characters
+    with session_scope() as s:
+        try:
+            return suggest_missing_characters(s, days=days)
+        except Exception as exc:
+            raise HTTPException(500, f"Öneri başarısız: {exc}")
+
+
 @app.get("/api/characters/relationships")
 def character_relationships(limit: int = Query(15, le=50)) -> dict:
     """Aynı senaryoda birlikte görünen karakter çiftleri.
@@ -947,6 +958,58 @@ def get_thumbnail(scenario_id: int):
     return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=300"})
 
 
+@app.get("/api/scenarios/{scenario_id}/scenes/{scene_idx}/thumbnail")
+def scenario_scene_thumbnail(scenario_id: int, scene_idx: int) -> FileResponse:
+    """Sahne için tek frame thumbnail (videodan ffmpeg ile)."""
+    import subprocess
+
+    with session_scope() as s:
+        sc = s.get(Scenario, scenario_id)
+        if not sc:
+            raise HTTPException(404, "Senaryo yok")
+        scenes = sc.scenes or []
+        if scene_idx < 0 or scene_idx >= len(scenes):
+            raise HTTPException(400, "Sahne index hatalı")
+
+        # Cumulative ms hesapla
+        cumulative_ms = sum(scenes[i].get("duration_ms", 0) for i in range(scene_idx))
+        scene_ms = scenes[scene_idx].get("duration_ms", 4000)
+        # Sahnenin %35'i (action sabitleşmiş, caption görünür)
+        target_s = (cumulative_ms + scene_ms * 0.35) / 1000
+
+    video = _video_path_for(scenario_id)
+    if not video.exists():
+        raise HTTPException(404, "Video yok — önce render et")
+
+    thumbs_dir = DATA_DIR / "output" / "scene_thumbnails"
+    thumbs_dir.mkdir(parents=True, exist_ok=True)
+    thumb = thumbs_dir / f"sc{scenario_id}_s{scene_idx}.jpg"
+
+    # Cache
+    if not thumb.exists():
+        try:
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-ss", str(target_s), "-i", str(video),
+                    "-frames:v", "1", "-vf", "scale=270:480",
+                    "-q:v", "3", str(thumb),
+                ],
+                capture_output=True,
+                timeout=20,
+            )
+        except Exception as exc:
+            raise HTTPException(500, f"Thumbnail oluşturulamadı: {exc}")
+
+    if not thumb.exists():
+        raise HTTPException(500, "ffmpeg frame çıkartamadı")
+
+    return FileResponse(
+        thumb,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/api/scenarios/{scenario_id}/scenes/{scene_idx}/audio")
 def get_scene_audio(scenario_id: int, scene_idx: int):
     """Bir senaryo sahnesinin TTS mp3'ünü servis et (preview için)."""
@@ -1132,6 +1195,24 @@ def remix_scenario(scenario_id: int, req: RemixRequest) -> ScenarioOut:
         s.flush()
         log.info(f"[cyan]Remix:[/] #{scenario_id} → #{copy.id} ({new_template.value})")
         return ScenarioOut.from_orm(copy)
+
+
+@app.post("/api/scenarios/{scenario_id}/suggest-caption")
+def suggest_scenario_caption(scenario_id: int) -> dict:
+    """Senaryo için TikTok caption + hashtag + best-time öner."""
+    from apps.scenario.caption_suggester import suggest_caption
+    with session_scope() as s:
+        sc = s.get(Scenario, scenario_id)
+        if not sc:
+            raise HTTPException(404, "Senaryo yok")
+        try:
+            result = suggest_caption(sc)
+        except Exception as exc:
+            raise HTTPException(500, f"Caption öneri hatası: {exc}")
+        return {
+            "scenario_id": scenario_id,
+            **result,
+        }
 
 
 class RegenSceneRequest(BaseModel):
@@ -2047,6 +2128,42 @@ def run_logs_summary(hours: int = Query(24, ge=1, le=168)) -> dict:
                 {"kind": k, **v} for k, v in sorted(counts.items())
             ],
         }
+
+
+@app.post("/api/scheduler/start")
+def scheduler_start() -> dict:
+    """Otomatik scheduler'ı başlat (haber çek + skor + enrich periyodik)."""
+    from apps import scheduler
+    scheduler.start()
+    return {
+        "running": scheduler.STATE.running,
+        "ingest_interval_minutes": scheduler.STATE.ingest_interval_minutes,
+        "score_interval_minutes": scheduler.STATE.score_interval_minutes,
+        "enrich_interval_minutes": scheduler.STATE.enrich_interval_minutes,
+    }
+
+
+@app.post("/api/scheduler/stop")
+def scheduler_stop() -> dict:
+    from apps import scheduler
+    scheduler.stop()
+    return {"running": False}
+
+
+@app.get("/api/scheduler/status")
+def scheduler_status() -> dict:
+    from apps import scheduler
+    s = scheduler.STATE
+    return {
+        "running": s.running,
+        "ingest_interval_minutes": s.ingest_interval_minutes,
+        "score_interval_minutes": s.score_interval_minutes,
+        "enrich_interval_minutes": s.enrich_interval_minutes,
+        "last_ingest_at": s.last_ingest_at,
+        "last_score_at": s.last_score_at,
+        "last_enrich_at": s.last_enrich_at,
+        "error_count": s.error_count,
+    }
 
 
 @app.get("/api/health")
