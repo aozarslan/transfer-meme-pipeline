@@ -21,6 +21,8 @@ import { SceneTransition, type TransitionType } from "../components/SceneTransit
 import { SplitTelephone } from "../components/SplitTelephone";
 import { ParallaxForeground } from "../components/ParallaxForeground";
 import { getPosePreset, poseTransform } from "../lib/posePresets";
+import { VisualGagVFX } from "../components/VisualGagVFX";
+import { EmotionMicroFX } from "../components/EmotionMicroFX";
 
 /** Sahnedeki karakterin hangi yönden gireceği — alternatif değişir (variation) */
 function pickSlideIn(scene: Scene): "left" | "right" | "none" {
@@ -204,6 +206,12 @@ const HikayeScene: React.FC<{
           progress={camProgress}
         />
       )}
+
+      {/* Visual gag VFX (para yağmuru, telefon kırılma, ❌ vs.) */}
+      <VisualGagVFX visualNote={scene.visual_note} durationFrames={durationFrames} />
+
+      {/* Emotion mikro VFX (ter, kalp, yıldız, alev) */}
+      <EmotionMicroFX emotion={scene.emotion} gesture={scene.gesture} />
 
       {/* Karakter — pose preset + action transform.
           Telefon overlay'inde ALT YARI'da, küçük boyutta görünür */}

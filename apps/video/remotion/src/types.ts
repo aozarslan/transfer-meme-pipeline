@@ -58,6 +58,8 @@ export type Scene = {
   audio_amplitudes?: number[];
   /** Sahne tipi (act structure). LLM doldurur, kamera+SFX bunu kullanır. */
   scene_type?: "intro" | "build" | "climax" | "twist" | "outro";
+  /** Fiziksel aksiyon + visual gag notu (LLM'den) — VisualGagVFX bunu okur */
+  visual_note?: string;
   /** Karakter gerçek resmi varsa (publicDir altında relatif path) */
   character_image_url?: string;
   /** Resim varsa ağız bölgesi (0-1 normalize) */
