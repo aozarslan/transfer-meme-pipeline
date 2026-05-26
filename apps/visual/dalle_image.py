@@ -42,20 +42,45 @@ USER_AGENT = "transferhaberleri/0.1 (you@example.com)"
 
 # --- Caricature dönüşüm promptu ---
 CARICATURE_PROMPT = """\
-Transform this person into a high-quality political caricature illustration.
+Transform this reference photo into a 2D ANIMATION-STYLE CARTOON character —
+similar to Rick & Morty, Disenchantment, BoJack Horseman, or premium TikTok meme animations.
 
-STYLE:
-- Exaggerated facial features (large head, prominent characteristic features)
-- Vibrant saturated colors with bold linework
-- Professional cartoon illustration quality (like New Yorker or political cartoons)
-- Clean front-facing bust portrait, character looking at camera
-- Preserve the person's identifying features: hair color & style, facial hair (moustache/beard),
-  glasses, skin tone, eye shape, nose, jaw — keep them recognizable
-- Stylized but recognizable as the same person
-- Subtle 3D shading and rim lighting
-- Soft bokeh background in dark blue/purple tone
+CRITICAL: PRESERVE IDENTITY
+- This is for an animated cartoon series. The character must be INSTANTLY RECOGNIZABLE
+  as the same person in the reference photo
+- Keep ALL distinctive features: hair color, hair style, facial hair (mustache/beard/stubble),
+  eyebrow shape, eye color/shape, nose shape, jawline, complexion, glasses if any
+- If the person has a famous look (specific hair, gray temples, prominent nose) — EMPHASIZE it
 
-NO text, NO logos, NO signatures, NO watermarks in the image.
+CARTOON STYLE
+- Bold clean outlines (consistent line weight)
+- Flat 2D shading with 2-3 tone gradients (cel-shaded)
+- Big expressive eyes — round pupils, white sclera, clear iris color
+- Slightly exaggerated head (~1.3× normal proportions)
+- Mouth in a neutral closed expression (lips visible, will be animated later)
+- Eyebrows slightly raised, neutral resting position
+- Symmetrical face, looking STRAIGHT AT CAMERA (frontal portrait, 0° head turn)
+- Neck and upper shoulders visible (bust shot), wearing recognizable clothing
+
+CHARACTER POSE — CRITICAL FOR ANIMATION
+- Head perfectly straight, no tilt, no rotation
+- Eyes wide open, looking forward into camera
+- Mouth closed but soft (animator will overlay open mouth shapes)
+- Background should be solid soft color (NOT bokeh, NOT scenery) — easy to composite over
+
+QUALITY
+- 1024x1024 sharp resolution
+- Confident clean linework, no sketchy lines
+- Saturated but tasteful colors
+- Soft drop shadow under chin for depth
+
+ABSOLUTELY NO:
+- Text, watermarks, signatures, logos
+- Multiple characters or extra people
+- Side-profile or 3/4 view (must be FRONTAL)
+- Photo-realistic style (this is CARTOON, not photo)
+- Open/screaming mouth (mouth closed/neutral)
+- Hand gestures or objects in frame
 """
 
 

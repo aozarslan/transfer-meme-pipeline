@@ -57,6 +57,17 @@ export type Scene = {
   character_image_url?: string;
   /** Resim varsa ağız bölgesi (0-1 normalize) */
   character_mouth_box?: { x: number; y: number; w: number; h: number };
+  /** Live2D rigging için tüm yüz parça haritası (varsa eye blink + brow raise aktif) */
+  character_face_parts?: {
+    mouth?: { x: number; y: number; w: number; h: number };
+    left_eye?: { x: number; y: number; w: number; h: number };
+    right_eye?: { x: number; y: number; w: number; h: number };
+    left_brow?: { x: number; y: number; w: number; h: number };
+    right_brow?: { x: number; y: number; w: number; h: number };
+    head_bbox?: { x: number; y: number; w: number; h: number };
+    face_center?: { x: number; y: number };
+    nose?: { x: number; y: number; w: number; h: number };
+  };
   // === HIKAYE şablonu için ek alanlar ===
   language?: string;       // "tr"|"en"|"pt"|"ar"|...
   subtitle_tr?: string;    // yabancı dilse Türkçe altyazı

@@ -155,6 +155,10 @@ class Character(Base):
     mouth_box: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Ağız bölgesi: {x, y, w, h} 0-1 normalize. CharacterPhoto bu kutuya
     # animasyonlu ağız overlay'i basıyor.
+    face_parts: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Live2D rigging için tüm yüz parçaları:
+    # {mouth, left_eye, right_eye, left_brow, right_brow, head_bbox, face_center, nose}
+    # Her biri {x, y, w, h} bbox (0-1). face_center: {x, y} point.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # is_active=True → güncel sezonda aktif (hoca/başkan/oyuncu). False → emekli/vefat/eski.
     # Senaryo prompt'u sadece aktif karakterleri ön planda kullanır.

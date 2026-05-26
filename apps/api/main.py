@@ -234,6 +234,7 @@ class CharacterOut(BaseModel):
     has_image: bool = False
     image_url: str | None = None
     mouth_box: dict | None = None
+    face_parts: dict | None = None
     is_active: bool = True
     era: str | None = None
     notes: str | None = None
@@ -1786,6 +1787,7 @@ def _character_to_out(c: Character) -> CharacterOut:
         has_image=bool(c.image_url) and (DATA_DIR / c.image_url).exists() if c.image_url else False,
         image_url=f"/api/characters/{c.id}/image" if c.image_url else None,
         mouth_box=c.mouth_box,
+        face_parts=getattr(c, "face_parts", None),
         is_active=getattr(c, "is_active", True),
         era=getattr(c, "era", None),
         notes=getattr(c, "notes", None),
@@ -2120,6 +2122,70 @@ def character_scene_history(character_id: int, limit: int = Query(20, le=100)) -
             "total_appearances": len(history),
             "scenarios": history,
         }
+
+
+@app.post("/api/characters/{character_id}/detect-face-parts")
+def character_detect_face_parts(character_id: int) -> CharacterOut:
+    """Karakter için yüz parçalarını GPT-4o vision ile tespit + kaydet.
+
+    Bu Live2D-tarzı animasyonun temeli: gözler, kaşlar, ağız, kafa pozisyonu.
+    """
+    from apps.visual import detect_face_parts
+
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter yok")
+        if not c.image_url:
+            raise HTTPException(400, "Karakter görseli yok — önce üret")
+        img_path = DATA_DIR / c.image_url
+        if not img_path.exists():
+            raise HTTPException(404, f"Görsel dosyası yok: {img_path}")
+
+        result = detect_face_parts(img_path)
+        if not result:
+            raise HTTPException(500, "Yüz parçası tespit başarısız")
+
+        c.face_parts = result
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(c, "face_parts")
+        # Mouth_box'ı da güncelle (face_parts'tan al)
+        if "mouth" in result:
+            c.mouth_box = result["mouth"]
+            flag_modified(c, "mouth_box")
+        s.flush()
+        return _character_to_out(c)
+
+
+@app.post("/api/character-batch/detect-face-parts-all")
+def detect_face_parts_all(background: BackgroundTasks) -> dict:
+    """Tüm görseli olan karakterler için yüz parçası tespit (background)."""
+    from apps.visual import detect_face_parts
+
+    def _run() -> None:
+        with session_scope() as s:
+            chars = s.scalars(
+                select(Character).where(Character.image_url.isnot(None))
+            ).all()
+            log.info(f"[bold]Yüz parçası tespit edilecek karakter: {len(chars)}[/]")
+            for c in chars:
+                img_path = DATA_DIR / c.image_url
+                if not img_path.exists():
+                    log.warning(f"#{c.id} {c.name}: görsel yok")
+                    continue
+                try:
+                    result = detect_face_parts(img_path)
+                    if result:
+                        c.face_parts = result
+                        if "mouth" in result:
+                            c.mouth_box = result["mouth"]
+                        s.flush()
+                        log.info(f"  ✓ #{c.id} {c.name}")
+                except Exception as exc:
+                    log.warning(f"  ✗ #{c.id} {c.name}: {exc}")
+
+    background.add_task(_run)
+    return {"status": "started"}
 
 
 @app.post("/api/characters/{character_id}/detect-mouth")

@@ -27,6 +27,7 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
       <CharacterPhoto
         imageUrl={scene.character_image_url}
         mouthBox={scene.character_mouth_box}
+        faceParts={scene.character_face_parts}
         audioAmplitudes={active ? scene.audio_amplitudes : undefined}
         wordBoundaries={active ? scene.word_boundaries : undefined}
         emotion={scene.emotion}

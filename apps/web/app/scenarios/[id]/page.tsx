@@ -413,7 +413,13 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               <SceneTimeline scenes={scenario.scenes} accent="#fbbf24" />
               {scenario.scenes.map((sc, idx) => (
                 <div key={sc.scene_id} id={`scene-${sc.scene_id}`}>
-                  <SceneViewCard scene={sc} scenarioId={scenarioId} sceneIdx={idx} hasVideo={scenario.has_video} />
+                  <SceneViewCard
+                    scene={sc}
+                    scenarioId={scenarioId}
+                    sceneIdx={idx}
+                    hasVideo={scenario.has_video}
+                    character={characters.find((c) => c.name === sc.character)}
+                  />
                 </div>
               ))}
             </>
@@ -633,7 +639,13 @@ function StoryboardCard({ scene, characters }: { scene: Scene; characters: Chara
 }
 
 // --- Read-only sahne kartı (audio preview ile) ---
-function SceneViewCard({ scene, scenarioId, sceneIdx, hasVideo }: { scene: Scene; scenarioId: number; sceneIdx: number; hasVideo?: boolean }) {
+function SceneViewCard({ scene, scenarioId, sceneIdx, hasVideo, character }: {
+  scene: Scene;
+  scenarioId: number;
+  sceneIdx: number;
+  hasVideo?: boolean;
+  character?: Character;
+}) {
   const toast = useToast();
   const [playing, setPlaying] = useState(false);
   const playAudio = () => {
@@ -655,19 +667,25 @@ function SceneViewCard({ scene, scenarioId, sceneIdx, hasVideo }: { scene: Scene
       isStory ? "border-purple-500/30" : "border-[var(--color-border)]"
     }`}>
       <div className="flex items-center gap-3 mb-2">
-        {hasVideo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={api.scenarios.sceneThumbnailUrl(scenarioId, sceneIdx)}
-            alt={`Sahne ${scene.scene_id}`}
-            className="w-12 h-20 rounded object-cover border border-[var(--color-border)] shrink-0"
-            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-          />
+        {character?.has_image ? (
+          <div className="relative shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={api.characters.imageUrl(character.id)}
+              alt={character.name}
+              className="w-12 h-12 rounded-full object-cover border-2 border-[var(--color-border)]"
+            />
+            <div className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${
+              isStory ? "bg-purple-500 text-white" : "bg-[var(--color-accent)] text-black"
+            }`}>
+              {scene.scene_id}
+            </div>
+          </div>
         ) : (
-        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+        <div className={`w-12 h-12 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${
           isStory ? "bg-purple-500/15 text-purple-300" : "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
         }`}>
-          {scene.scene_id}
+          {scene.character.split(" ").map(p => p[0]).slice(0, 2).join("") || scene.scene_id}
         </div>
         )}
         <div className="flex-1 min-w-0">

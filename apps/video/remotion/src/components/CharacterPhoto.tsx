@@ -14,9 +14,24 @@ import { interpolate, useCurrentFrame, useVideoConfig, spring, Img, staticFile, 
 import type { Gesture, WordBoundary } from "../types";
 import { getActiveViseme, getVisemeShape } from "../lib/visemes";
 
+type BBox = { x: number; y: number; w: number; h: number };
+
+export interface FaceParts {
+  mouth?: BBox;
+  left_eye?: BBox;
+  right_eye?: BBox;
+  left_brow?: BBox;
+  right_brow?: BBox;
+  head_bbox?: BBox;
+  face_center?: { x: number; y: number };
+  nose?: BBox;
+}
+
 export interface CharacterPhotoProps {
   imageUrl: string;
   mouthBox: { x: number; y: number; w: number; h: number };
+  /** Live2D rigging için tam yüz parça haritası (varsa eye blink + brow raise aktif) */
+  faceParts?: FaceParts;
   audioAmplitudes?: number[];
   wordBoundaries?: WordBoundary[];
   emotion?: string;
@@ -32,6 +47,7 @@ export interface CharacterPhotoProps {
 export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   imageUrl,
   mouthBox,
+  faceParts,
   audioAmplitudes,
   wordBoundaries,
   emotion = "sakin",
@@ -182,6 +198,18 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           }}
         />
 
+        {/* Live2D: Eye blink + brow raise (face_parts varsa) */}
+        {faceParts && (
+          <FaceAnimationLayer
+            faceParts={faceParts}
+            frame={frame}
+            fps={fps}
+            emotion={emotion}
+            gesture={gesture}
+            amplitude={currentAmp}
+          />
+        )}
+
         {/* Animasyonlu ağız — viseme-aware */}
         <div style={{
           position: "absolute",
@@ -272,5 +300,134 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
         </div>
       )}
     </div>
+  );
+};
+
+
+// =============================================================================
+// FaceAnimationLayer — Live2D-tarzı yüz parça animasyonu
+// =============================================================================
+
+interface FaceAnimationLayerProps {
+  faceParts: FaceParts;
+  frame: number;
+  fps: number;
+  emotion?: string;
+  gesture?: Gesture;
+  amplitude: number;
+}
+
+const FaceAnimationLayer: React.FC<FaceAnimationLayerProps> = ({
+  faceParts, frame, fps, emotion, gesture, amplitude,
+}) => {
+  // --- EYE BLINK ---
+  // Her 3-5 sn'de bir blink. Sin wave threshold yöntemi:
+  // sin(t * 0.5) > 0.92 → blink (yaklaşık 4-5 sn aralık)
+  const blinkPhase = Math.sin(frame * 0.045);
+  const blinking = blinkPhase > 0.92;
+  // Şaşkın emotion'da gözler büyük
+  const surpriseEyes = emotion === "şaşkın" ? 1.15 : 1.0;
+  // facepalm gesture → gözler kapalı (kendine kızıyor)
+  const eyesClosed = gesture === "facepalm";
+  const eyeScale = eyesClosed ? 0.05 : (blinking ? 0.08 : surpriseEyes);
+
+  // --- BROW MOVEMENT ---
+  // Emotion'a göre kaş yukarı/aşağı + amplitude'e göre konuşurken dinamik
+  const browBaseY = (() => {
+    if (emotion === "sinirli" || gesture === "facepalm") return 3;   // aşağı
+    if (emotion === "şaşkın" || emotion === "dramatik") return -5;   // yukarı
+    if (emotion === "alaycı") return -2;                              // hafif yukarı (alaycı kaş)
+    return 0;
+  })();
+  // Konuşma vurgusunda kaş hafif kalkıyor
+  const browTalk = amplitude * 4;
+  const browYOffset = browBaseY - browTalk;
+  // Alaycı'da bir kaş yukarı (asymmetric)
+  const browAsymmetric = emotion === "alaycı" ? -3 : 0;
+
+  // Helper: bbox % cinsinden absolute pozisyon
+  const renderEye = (eye: BBox | undefined, key: string, side: "L" | "R") => {
+    if (!eye) return null;
+    return (
+      <div
+        key={key}
+        style={{
+          position: "absolute",
+          left: `${eye.x * 100}%`,
+          top: `${eye.y * 100}%`,
+          width: `${eye.w * 100}%`,
+          height: `${eye.h * 100}%`,
+          // Gözün üzerine "kapalı göz" overlay'i — sadece blink/kapalıyken
+          pointerEvents: "none",
+        }}
+      >
+        {/* Eye lid overlay — y-scale 1 (kapalı) → 0 (açık)
+            Karakter resminin gözünü kapatmak için göz alanını "cilt rengi" ile boya. */}
+        <div style={{
+          position: "absolute",
+          inset: 0,
+          background: "linear-gradient(to bottom, #d4a373 0%, #c9986a 50%, #b8895c 100%)",
+          borderRadius: "50% / 30%",
+          transform: `scaleY(${1 - eyeScale})`,
+          transformOrigin: "center top",
+          opacity: blinking || eyesClosed ? 1 : 0,
+          transition: "opacity 30ms linear",
+          boxShadow: "inset 0 -2px 4px rgba(0,0,0,0.2)",
+        }} />
+        {/* Hafif kirpik çizgisi (blink anında) */}
+        {blinking && (
+          <div style={{
+            position: "absolute",
+            left: "5%",
+            right: "5%",
+            top: `${100 - eyeScale * 100 * 0.5}%`,
+            height: "2px",
+            background: "#3a2010",
+            borderRadius: "1px",
+          }} />
+        )}
+      </div>
+    );
+  };
+
+  const renderBrow = (brow: BBox | undefined, key: string, side: "L" | "R") => {
+    if (!brow) return null;
+    const sideAdjust = side === "L" ? browAsymmetric : 0;
+    return (
+      <div
+        key={key}
+        style={{
+          position: "absolute",
+          left: `${brow.x * 100}%`,
+          top: `${brow.y * 100}%`,
+          width: `${brow.w * 100}%`,
+          height: `${brow.h * 100}%`,
+          transform: `translateY(${browYOffset + sideAdjust}px) rotate(${side === "L" ? -browAsymmetric * 0.5 : 0}deg)`,
+          transformOrigin: side === "L" ? "right center" : "left center",
+          pointerEvents: "none",
+        }}
+      >
+        {/* Kaş çizgisi (üzerine bindirme) — sadece emotion için belirgin durumlarda görünür */}
+        {(emotion === "sinirli" || emotion === "şaşkın" || emotion === "dramatik") && (
+          <div style={{
+            position: "absolute",
+            inset: 0,
+            background: "#2a1810",
+            opacity: 0.85,
+            borderRadius: "40%",
+            boxShadow: "0 1px 2px rgba(0,0,0,0.4)",
+          }} />
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {renderEye(faceParts.left_eye, "left-eye", "L")}
+      {renderEye(faceParts.right_eye, "right-eye", "R")}
+      {renderBrow(faceParts.left_brow, "left-brow", "L")}
+      {renderBrow(faceParts.right_brow, "right-brow", "R")}
+    </>
   );
 };

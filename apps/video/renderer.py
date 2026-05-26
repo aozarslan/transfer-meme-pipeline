@@ -212,6 +212,7 @@ def _load_character_visuals(session: Session) -> dict[str, dict]:
             result[c.name] = {
                 "image_url": rel_path,
                 "mouth_box": c.mouth_box,
+                "face_parts": getattr(c, "face_parts", None),
             }
     return result
 
@@ -283,7 +284,7 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
 
     scenes = _generate_scene_audio(scenario.scenes or [], remotion_dir)
 
-    # Her sahneye karakter resmi + mouth_box ekle (varsa)
+    # Her sahneye karakter resmi + mouth_box + face_parts ekle (varsa)
     for scene in scenes:
         char_name = scene.get("character")
         if char_name and char_name in character_visuals:
@@ -291,6 +292,8 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
             scene["character_image_url"] = cv["image_url"]
             if cv.get("mouth_box"):
                 scene["character_mouth_box"] = cv["mouth_box"]
+            if cv.get("face_parts"):
+                scene["character_face_parts"] = cv["face_parts"]
     total_ms = sum(s.get("duration_ms", 0) for s in scenes)
 
     # Kulüp müziği var mı? (kullanıcının public/music/<slug>.mp3 koyması bekleniyor)
