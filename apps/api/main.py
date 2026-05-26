@@ -141,6 +141,7 @@ class ScenarioOut(BaseModel):
     has_video: bool = False
     caption: str | None = None
     hashtags: list[str] | None = None
+    notes: str | None = None
 
     @classmethod
     def from_orm(cls, s: Scenario, video_path: Path | None = None) -> "ScenarioOut":
@@ -169,6 +170,7 @@ class ScenarioOut(BaseModel):
             has_video=video_path is not None and video_path.exists(),
             caption=caption,
             hashtags=hashtags,
+            notes=getattr(s, "notes", None),
         )
 
 
@@ -195,6 +197,7 @@ class ScenarioUpdateRequest(BaseModel):
     title: str | None = None
     scenes: list[SceneInput] | None = None
     duration_seconds: int | None = None
+    notes: str | None = None
 
 
 class ScenarioCreateRequest(BaseModel):
@@ -231,6 +234,7 @@ class CharacterOut(BaseModel):
     mouth_box: dict | None = None
     is_active: bool = True
     era: str | None = None
+    notes: str | None = None
 
 
 class MouthBox(BaseModel):
@@ -247,6 +251,7 @@ class CharacterUpdateRequest(BaseModel):
     catchphrases: list[str] | None = None
     is_active: bool | None = None
     era: str | None = None
+    notes: str | None = None
 
 
 class CharacterCreateRequest(BaseModel):
@@ -1216,6 +1221,9 @@ def patch_scenario(scenario_id: int, req: ScenarioUpdateRequest) -> ScenarioOut:
         if req.duration_seconds is not None:
             sc.duration_seconds = req.duration_seconds
 
+        if req.notes is not None:
+            sc.notes = req.notes
+
         s.flush()
         video = _video_path_for(sc.id)
         return ScenarioOut.from_orm(sc, video_path=video)
@@ -1501,6 +1509,52 @@ def render_queue_status() -> dict:
     return RENDER_QUEUE_STATE
 
 
+@app.get("/api/scenarios/list-export")
+def list_export_scenarios(format: Literal["csv", "json"] = "csv") -> StreamingResponse:
+    """Tüm senaryoların liste-CSV veya liste-JSON çıktısı."""
+    import csv as csv_mod
+    import io
+    import json as json_mod
+
+    with session_scope() as s:
+        rows = s.scalars(select(Scenario).order_by(desc(Scenario.created_at))).all()
+        data = []
+        for sc in rows:
+            data.append({
+                "id": sc.id,
+                "title": sc.title,
+                "template": sc.template.value,
+                "status": sc.status.value,
+                "duration_seconds": sc.duration_seconds,
+                "scenes": len(sc.scenes or []),
+                "model": sc.model or "",
+                "humor_level": sc.humor_level or "",
+                "news_title": sc.news.title if sc.news else "",
+                "news_id": sc.news_id,
+                "created_at": sc.created_at.isoformat() if sc.created_at else "",
+            })
+
+    if format == "json":
+        body = json_mod.dumps(data, ensure_ascii=False, indent=2)
+        return StreamingResponse(
+            iter([body.encode("utf-8")]),
+            media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="senaryolar.json"'},
+        )
+
+    # CSV
+    buf = io.StringIO()
+    if data:
+        writer = csv_mod.DictWriter(buf, fieldnames=list(data[0].keys()))
+        writer.writeheader()
+        writer.writerows(data)
+    return StreamingResponse(
+        iter([buf.getvalue().encode("utf-8-sig")]),  # BOM Excel için
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="senaryolar.csv"'},
+    )
+
+
 @app.get("/api/scenarios/{scenario_id}/export")
 def export_scenario(scenario_id: int) -> StreamingResponse:
     """Tek senaryo paketi: video + thumbnail + caption.json + scenes.json — zip."""
@@ -1732,6 +1786,7 @@ def _character_to_out(c: Character) -> CharacterOut:
         mouth_box=c.mouth_box,
         is_active=getattr(c, "is_active", True),
         era=getattr(c, "era", None),
+        notes=getattr(c, "notes", None),
     )
 
 
@@ -1828,6 +1883,12 @@ def patch_character(character_id: int, req: CharacterUpdateRequest) -> Character
             c.personality = req.personality
         if req.catchphrases is not None:
             c.catchphrases = req.catchphrases
+        if req.is_active is not None:
+            c.is_active = req.is_active
+        if req.era is not None:
+            c.era = req.era
+        if req.notes is not None:
+            c.notes = req.notes
         s.flush()
         return _character_to_out(c)
 

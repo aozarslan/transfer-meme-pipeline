@@ -120,6 +120,7 @@ export type ScenarioItem = {
   has_video: boolean;
   caption?: string;
   hashtags?: string[];
+  notes?: string;
 };
 
 export type Club = {
@@ -153,6 +154,7 @@ export type Character = {
   mouth_box?: MouthBox;
   is_active?: boolean;
   era?: "guncel" | "efsane" | "eski" | null;
+  notes?: string;
 };
 
 export const api = {
@@ -353,7 +355,7 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify({ status }),
       }),
-    update: (id: number, patch: { title?: string; scenes?: Scene[]; duration_seconds?: number }) =>
+    update: (id: number, patch: { title?: string; scenes?: Scene[]; duration_seconds?: number; notes?: string }) =>
       request<ScenarioItem>(`/scenarios/${id}`, {
         method: "PATCH",
         body: JSON.stringify(patch),
@@ -378,6 +380,8 @@ export const api = {
     bulkDownloadUrl: (ids: number[]) =>
       `${API_BASE}/scenarios/bulk-download?ids=${ids.join(",")}`,
     exportUrl: (id: number) => `${API_BASE}/scenarios/${id}/export`,
+    listExportUrl: (format: "csv" | "json" = "csv") =>
+      `${API_BASE}/scenarios/list-export?format=${format}`,
     regenScene: (id: number, sceneIdx: number, hint?: string) =>
       request<{ scene: Scene; scene_idx: number }>(
         `/scenarios/${id}/scenes/${sceneIdx}/regenerate`,
@@ -409,7 +413,15 @@ export const api = {
         solo: Array<{ name: string; id: number | null; club: string | null; count: number }>;
       }>(`/characters/relationships?limit=${limit}`),
     get: (id: number) => request<Character>(`/characters/${id}`),
-    update: (id: number, patch: { mouth_box?: MouthBox; visual_features?: string; personality?: string; catchphrases?: string[] }) =>
+    update: (id: number, patch: {
+      mouth_box?: MouthBox;
+      visual_features?: string;
+      personality?: string;
+      catchphrases?: string[];
+      is_active?: boolean;
+      era?: string;
+      notes?: string;
+    }) =>
       request<Character>(`/characters/${id}`, {
         method: "PATCH",
         body: JSON.stringify(patch),

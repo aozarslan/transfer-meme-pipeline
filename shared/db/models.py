@@ -161,6 +161,8 @@ class Character(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # era: "guncel" (2025-26) | "efsane" (geçmiş ama hala konuşulan) | "eski"
     era: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Kullanıcı notları (markdown)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     club: Mapped[Club | None] = relationship(back_populates="characters")
 
@@ -184,6 +186,8 @@ class Scenario(Base):
     humor_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[ScenarioStatus] = mapped_column(Enum(ScenarioStatus), default=ScenarioStatus.DRAFT, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    # Kullanıcı notları (markdown)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     news: Mapped[News] = relationship(back_populates="scenarios")
 

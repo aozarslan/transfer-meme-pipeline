@@ -267,8 +267,58 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
+      {/* Notlar */}
+      <CharacterNotes characterId={charId} initialNotes={character.notes || ""} />
+
       {/* Senaryo geçmişi — karakterin yer aldığı sahneler */}
       <CharacterSceneHistory characterId={charId} />
+    </div>
+  );
+}
+
+// --- Karakter notları (kullanıcı yorumu) ---
+function CharacterNotes({ characterId, initialNotes }: { characterId: number; initialNotes: string }) {
+  const [notes, setNotes] = useState(initialNotes);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.characters.update(characterId, { notes });
+      setSavedAt(Date.now());
+      setTimeout(() => setSavedAt(null), 2500);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const justSaved = savedAt !== null && Date.now() - savedAt < 2500;
+
+  return (
+    <div className="mt-8 p-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+      <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-3">
+        Notlar (özel)
+      </h2>
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        rows={4}
+        placeholder="Karakter hakkında özel not (kişisel referans, hatırlatma, AI'ya talimat...)"
+        className="w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] border border-[var(--color-border)] text-sm focus:border-[var(--color-accent)] focus:outline-none"
+      />
+      <div className="flex items-center justify-end gap-2 mt-2">
+        {justSaved && (
+          <span className="text-xs text-[var(--color-success)] font-semibold">Kaydedildi ✓</span>
+        )}
+        <button
+          onClick={save}
+          disabled={saving || notes === initialNotes}
+          className="px-3 py-1.5 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black text-xs font-semibold disabled:opacity-50"
+        >
+          {saving ? "Kaydediliyor..." : "Kaydet"}
+        </button>
+      </div>
     </div>
   );
 }

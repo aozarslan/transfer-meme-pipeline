@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/Toast";
 import { ShortcutHelp } from "@/components/ShortcutHelp";
 import { GlobalShortcuts } from "@/components/GlobalShortcuts";
 import { CommandPalette } from "@/components/CommandPalette";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Sidebar />
           <MobileNav />
           <main className="md:ml-64 min-h-screen pt-14 md:pt-0">
-            <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 md:py-8">{children}</div>
+            <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 md:py-8">
+              <ErrorBoundary>{children}</ErrorBoundary>
+            </div>
           </main>
         </ToastProvider>
       </body>

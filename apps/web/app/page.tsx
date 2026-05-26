@@ -17,6 +17,7 @@ import { api, type Stats } from "@/lib/api";
 import { StatCard } from "@/components/StatCard";
 import { useToast } from "@/components/Toast";
 import { DashboardCharts } from "@/components/DashboardCharts";
+import { OnboardingBanner } from "@/components/Onboarding";
 
 type Activity = { type: string; timestamp: string; title: string; extra: string; link: string; icon: string };
 type AutoStatus = { running: boolean; stage: string | null; ingested: number; scored: number; generated: number; errors: string[] };
@@ -147,6 +148,9 @@ export default function DashboardPage() {
           ✓ Otomatik üretim tamam: {autoPipeline.ingested} haber çekildi, {autoPipeline.scored} skorlandı, {autoPipeline.generated} senaryo üretildi
         </div>
       )}
+
+      {/* Onboarding banner — sadece ilk kullanıcıya */}
+      <OnboardingBanner stats={stats} />
 
       {error && (
         <div className="mb-6 p-4 rounded-lg bg-[var(--color-danger)]/10 border border-[var(--color-danger)]/30 text-[var(--color-danger)]">
