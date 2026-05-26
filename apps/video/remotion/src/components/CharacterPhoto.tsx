@@ -103,6 +103,9 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
     0
   );
 
+  // --- Gesture-driven animation (klasik + yeni çizgi film gestures) ---
+  let bodyScale = 1.0;
+  let xShake = 0;
   if (gesture === "nod") bobY = Math.sin(frame * 0.35) * 14;
   else if (gesture === "shake") tilt = Math.sin(frame * 0.45) * 10;
   else if (gesture === "laugh") {
@@ -111,6 +114,46 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   } else if (gesture === "facepalm") {
     tilt = 14; bobY = 10;
   } else if (gesture === "shrug") bobY = -8;
+  // YENİ ÇİZGİ FİLM GESTURES
+  else if (gesture === "head_turn") {
+    tilt = Math.sin(frame * 0.12) * 12;  // yavaş sola sağa kafa
+  } else if (gesture === "wave") {
+    tilt = Math.sin(frame * 0.5) * 4;
+    bobY = Math.sin(frame * 0.5) * 3;
+  } else if (gesture === "shoulder_shake") {
+    bodyScale = 1 + Math.sin(frame * 0.6) * 0.025; // omuz silkme
+    bobY = Math.sin(frame * 0.6) * 4;
+  } else if (gesture === "throw") {
+    // İlk 6 frame yukarı/öne, sonra geri (eşya fırlatıyor)
+    if (frame < 8) {
+      bobY = -interpolate(frame, [0, 8], [0, 30]);
+      tilt = -interpolate(frame, [0, 8], [0, 20]);
+    } else {
+      bobY = interpolate(Math.min(frame - 8, 20), [0, 20], [-30, 5]);
+      tilt = interpolate(Math.min(frame - 8, 20), [0, 20], [-20, 2]);
+    }
+  } else if (gesture === "sit_down") {
+    bobY = interpolate(Math.min(frame, 20), [0, 20], [-20, 8]);
+    bodyScale = interpolate(Math.min(frame, 20), [0, 20], [1.0, 0.95]);
+  } else if (gesture === "stand_up") {
+    bobY = interpolate(Math.min(frame, 20), [0, 20], [20, -5]);
+    bodyScale = interpolate(Math.min(frame, 20), [0, 20], [0.95, 1.02]);
+  } else if (gesture === "eye_roll") {
+    tilt = Math.sin(frame * 0.2) * 5; // hafif eğim eye_roll FaceAnim'de
+  } else if (gesture === "head_back") {
+    tilt = -interpolate(Math.min(frame, 16), [0, 16], [0, 15]);
+    bobY = -interpolate(Math.min(frame, 16), [0, 16], [0, 10]);
+  } else if (gesture === "shocked") {
+    // şok dondu efekti — minik vibrate
+    xShake = Math.sin(frame * 1.2) * 3;
+    bobY = -5;
+    bodyScale = 1.04; // hafif büyüme
+  } else if (gesture === "panic") {
+    // titreme — sürekli vibrate
+    xShake = Math.sin(frame * 1.5) * 5;
+    bobY = Math.sin(frame * 1.3) * 4;
+    tilt = Math.sin(frame * 1.4) * 3;
+  }
 
   // --- Viseme-based mouth shape ---
   // En iyi: viseme'den şekil + amplitude'den dinamik öğelerle harmanlamak
@@ -176,13 +219,13 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
         transform: `scale(${1.1 + currentAmp * 0.05})`,
       }} />
 
-      {/* Karakter + Ken Burns + bob + tilt + breathing */}
+      {/* Karakter + Ken Burns + bob + tilt + breathing + gesture (shake/scale) */}
       <div style={{
         position: "absolute",
         inset: 0,
         transform: `
-          scale(${kbScale * breathing})
-          translate(${kbPanX + 0}px, ${kbPanY + bobY}px)
+          scale(${kbScale * breathing * bodyScale})
+          translate(${kbPanX + xShake}px, ${kbPanY + bobY}px)
           rotate(${tilt}deg)
         `,
         transformOrigin: "center 40%",

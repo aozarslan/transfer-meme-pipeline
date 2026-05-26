@@ -17,7 +17,38 @@ import { PropOverlay } from "../components/PropOverlay";
 import { ActionLayer, useActionTransform } from "../components/ActionLayer";
 import { HookBanner } from "../components/HookBanner";
 import { AutoSceneSfx } from "../components/SoundFx";
-import { SceneTransition } from "../components/SceneTransition";
+import { SceneTransition, type TransitionType } from "../components/SceneTransition";
+
+/** Sahnedeki karakterin hangi yönden gireceği — alternatif değişir (variation) */
+function pickSlideIn(scene: Scene): "left" | "right" | "none" {
+  const sid = scene.scene_id || 1;
+  // İlk sahne ortadan gir (none)
+  if (sid === 1) return "none";
+  // Telefon sahneleri: alternatif yönden (split-screen hissi)
+  if (scene.location === "telefon") return sid % 2 === 0 ? "right" : "left";
+  // Havaalanı/uçak: tracking, yandan
+  if (scene.location === "havaalani") return "right";
+  if (scene.location === "ucak") return "left";
+  // Diğer: scene_id'ye göre dönüşümlü
+  return sid % 2 === 0 ? "right" : "left";
+}
+
+/** Sahne tipine göre uygun geçiş efekti seç (sinematik his) */
+function pickTransition(scene: Scene, idx: number): TransitionType {
+  // Lokasyon değişimi → whip-pan
+  if (scene.location === "havaalani" || scene.location === "ucak") return "whip_pan";
+  // Yabancı karakter sahnesi → comic-book zoom (vurgu)
+  if (scene.language && scene.language !== "tr") return "comic_zoom";
+  // Sinirli/hararetli → glitch
+  if (scene.emotion === "sinirli" || scene.emotion === "hararetli") return "glitch";
+  // Drama → fade
+  if (scene.emotion === "dramatik" || scene.emotion === "hüzünlü") return "fade";
+  // İlk + son sahne → flash (klasik)
+  if (idx === 0) return "flash";
+  // Her 3 sahnede bir paper-tear (variasyon)
+  if (idx % 3 === 0) return "paper_tear";
+  return "flash";
+}
 import { Audio, staticFile } from "remotion";
 
 const FPS = 30;
@@ -47,6 +78,8 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
         const dur = sceneDurationFrames(scene);
         cumulative += dur;
         const isLast = idx === props.scenes.length - 1;
+        // Sahne tipine göre geçiş efekti seç
+        const transitionType = pickTransition(scene, idx);
 
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
@@ -58,7 +91,11 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
             />
             <SceneAudio scene={scene} />
             <AutoSceneSfx scene={scene} />
-            <SceneTransition durationInFrames={dur} />
+            <SceneTransition
+              durationInFrames={dur}
+              entryType={transitionType}
+              exitType={transitionType}
+            />
           </Sequence>
         );
       })}
@@ -88,8 +125,37 @@ const HikayeScene: React.FC<{
   const transform = useActionTransform(scene.action);
   const opacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
 
+  // --- KAMERA EFEKTLERİ (sinematik) ---
+  // Sahne süresince push-in (yavaş yakınlaşma)
+  const camProgress = Math.min(frame / Math.max(durationFrames, 1), 1);
+  const cameraScale = (() => {
+    if (scene.camera === "close") return interpolate(camProgress, [0, 1], [1.05, 1.18]);  // sürekli yakınlaş
+    if (scene.camera === "wide") return interpolate(camProgress, [0, 1], [1.0, 1.03]);     // sabit
+    if (scene.camera === "tracking") return interpolate(camProgress, [0, 1], [1.02, 1.08]);
+    return interpolate(camProgress, [0, 1], [1.02, 1.10]);  // medium default
+  })();
+  // Tracking camera → yatay pan
+  const cameraPanX = scene.camera === "tracking"
+    ? interpolate(camProgress, [0, 1], [-30, 30])
+    : 0;
+  // Emotion bazlı kamera shake
+  const shakeEmotion = scene.emotion === "hararetli" || scene.emotion === "sinirli";
+  const cameraShakeX = shakeEmotion ? Math.sin(frame * 1.4) * 4 : 0;
+  const cameraShakeY = shakeEmotion ? Math.cos(frame * 1.2) * 3 : 0;
+  // İlk sahne entry: hafif zoom out (drama)
+  const entryZoom = interpolate(frame, [0, 6], [1.08, 1.0], { extrapolateRight: "clamp" });
+
   return (
-    <AbsoluteFill style={{ opacity }}>
+    <AbsoluteFill
+      style={{
+        opacity,
+        transform: `
+          scale(${cameraScale * entryZoom})
+          translate(${cameraPanX + cameraShakeX}px, ${cameraShakeY}px)
+        `,
+        transformOrigin: "center 50%",
+      }}
+    >
       {/* Lokasyon arka planı */}
       <LocationBackground location={scene.location} accentColor={accent} />
 
@@ -107,6 +173,7 @@ const HikayeScene: React.FC<{
           <CharacterDisplay
             scene={scene}
             active
+            slideIn={pickSlideIn(scene)}
             durationFrames={durationFrames}
             glowColor={accent}
           />

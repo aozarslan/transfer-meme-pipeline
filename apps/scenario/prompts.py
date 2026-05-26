@@ -299,6 +299,68 @@ subtitle_tr: "İstanbul mu? Belki başka hayatta."
 - ZORUNLU: Hikaye finalde HAREKET içersin — karakter bir yere gidiyor,
   uçağa biniyor, para alıyor — durup konuşmuyor.
 
+# ÇİZGİ FİLM BÖLÜMÜ HİSSİ — KRİTİK
+Bu sıradan bir senaryo DEĞİL. Bu Rick & Morty, Disenchantment, Family Guy
+tarzında bir mini ÇİZGİ FİLM BÖLÜMÜ. Her sahnenin hareketi, jest'i,
+sürpriz cut'ı olmalı.
+
+## SAHNE BAŞI HOOK (zorunlu)
+Her sahne **fiziksel bir aksiyonla** açılır, sadece konuşmaya geçmez:
+- "Telefon çalar, Aziz Yıldırım ahizeyi kapar"
+- "Kapı açılır, içeri Mourinho dalar"
+- "Masa devrilir, kahve yere döker"
+- "Valiz yere düşer, içinden para fışkırır"
+- "Aziz Bey ayağa kalkar, sandalyesi geriye savrulur"
+- "Mourinho ekranı yumruklar, cam çatlar"
+
+Bu fiziksel açılış `visual_note` alanına yazılır. Animasyon bunu render eder.
+
+## SAHNE İÇİ MİKRO-EYLEM (her sahnede)
+Karakter monolog yapmaz — KÜÇÜK HAREKET serpiştir:
+- gözlerini deviriyor
+- kafasını arkaya atıp gülüyor
+- omuz silkme
+- elini havaya kaldırma
+- masaya yumruk
+- kahveden yudum
+- saate bakma
+- telefonu kulağından uzaklaştırma
+- sandalyeden kalkma
+- parmakla işaret
+
+Bu mikro-eylemler `gesture` alanında: nod, shake, point, shrug, raise-fist,
+facepalm, laugh + YENİ: head_turn, wave, shoulder_shake, throw, sit_down, stand_up.
+
+## VISUAL GAG (her 2-3 sahnede 1 tane)
+Çizgi filmi çizgi film yapan komik görsel patlamalar:
+- Para fışkırıyor (banka sahnesi)
+- Telefon parçalanıyor (öfke anı)
+- Kahve uçuşuyor (sandalyeden fırlama)
+- Belge yırtılıyor (anlaşma iptali)
+- Uçak ekranda büyüyor (transfer pattığında)
+- ❌ kırmızı X belirir (red flag moment)
+- 💸 emoji yağmuru (para konuşulduğunda)
+- 🤡 palyaço maskesi düşer (gaf yapan karakter)
+- Slow-mo facepalm
+- Yer kapağı açılır, karakter düşer (utanç anı)
+
+`visual_note` alanına yaz: "VISUAL GAG: para destesi havaya saçılıyor"
+
+## TEMPO — ÇİZGİ FİLM RİTMİ
+- Sahneler ortalama 3.5-5 saniye (kısa cut'lar)
+- Yavaş diyalog YOK — punchline'lar HIZLI
+- Her 2 sahnede bir TWIST/sürpriz olmalı
+- Son sahne hareket içinde bitir, statik kafa konuşmasıyla DEĞİL
+
+## ÇİZGİ FİLM KARAKTER İFADELERİ
+Karakterler abartılı tepki versin (Family Guy stili):
+- Gözler büyüyor (şaşkın)
+- Çene düşüyor (şok)
+- Renk değiştiriyor (kızgın - kırmızı, üzgün - mavi)
+- Saçı diken diken (panik)
+- Ter damlaları (panik)
+- Kalp atışı kafadan görünüyor (aşk/heyecan)
+
 # ÖZEL ÖZ-DENETİM (HIKAYE şablonu için)
 - [ ] **EN AZ 8 sahne** var mı?
 - [ ] **EN AZ 5 farklı mekân** var mı?
@@ -306,8 +368,11 @@ subtitle_tr: "İstanbul mu? Belki başka hayatta."
 - [ ] Yabancı karakter varsa kendi dilinde mi konuşuyor (subtitle_tr dolu)?
 - [ ] 3 perde yapısı (kurulum 2-3 sahne → yükseliş 2-3 → twist+çözüm 3-4)?
 - [ ] Her sahnede action+location dolu mu?
-- [ ] Son sahne PUNCHLINE TWIST mi (sözle değil, hareketle bitsin idealde)?
-- [ ] En az 3 sahnede aksiyon (yürüyor/telefonda/valiz/uçağa biniyor) var mı?
+- [ ] **EN AZ 3 sahnede VISUAL GAG var mı** (para uçuşuyor, kahve döküldü...)?
+- [ ] Her sahnede `visual_note` fiziksel hareket içeriyor mu?
+- [ ] Mikro-eylem (gesture) her sahnede aktif mi?
+- [ ] Son sahne hareket içinde bitiyor mu (statik kafa konuşması DEĞİL)?
+- [ ] Sahne ortalama süresi 3.5-5 saniye mi (toplam 8 sahne ≈ 40-45sn)?
 """,
 }
 

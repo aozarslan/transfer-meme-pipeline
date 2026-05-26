@@ -9,7 +9,10 @@ export type WordBoundary = {
   text: string;
 };
 
-export type Gesture = "nod" | "shake" | "point" | "shrug" | "raise-fist" | "facepalm" | "laugh";
+export type Gesture =
+  | "nod" | "shake" | "point" | "shrug" | "raise-fist" | "facepalm" | "laugh"
+  | "head_turn" | "wave" | "shoulder_shake" | "throw" | "sit_down" | "stand_up"
+  | "eye_roll" | "head_back" | "shocked" | "panic";
 
 export type Location =
   | "ofis"
