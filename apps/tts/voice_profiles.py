@@ -1,69 +1,247 @@
-"""Karakter → ses profili eşleştirmesi.
+"""Karakter → ses profili eşleştirmesi (HİBRİT).
 
-edge-tts'in tek bir Türkçe erkek sesi (Ahmet) ve kadın sesi (Emel) var.
-Karakterleri rate (hız) ve pitch (perde) modülasyonuyla ayırt ediyoruz.
+İki provider destekliyoruz:
+  - "edge"   → edge-tts (ücretsiz, Microsoft TR + multilingual sesleri)
+  - "openai" → gpt-4o-mini-tts (paralı ama doğal, 11 ses + instructions desteği)
 
-GENEL HIZ: 2026-05-25 itibarıyla +25% baseline (kullanıcı geri bildirimi:
-videolar çok yavaş ve sıkıcıydı). Karakter modülasyonları bu baseline'ın
-üzerine eklenir.
+Ana karakterler (başkanlar, efsane teknik direktörler) OpenAI'ye geçti — daha
+ayırt edilebilir sesler. Yan karakterler edge-tts'te kalıyor.
 
-rate: '-50%' ila '+50%'  (negatif yavaş)
-pitch: '-50Hz' ila '+50Hz'  (negatif kalın)
+Yabancı karakterler kendi dillerinde edge-tts'te konuşur (Bernardo PT, Şeyh AR).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
+
+Provider = Literal["edge", "openai"]
+
 
 DEFAULT_VOICE_MALE = "tr-TR-AhmetNeural"
 DEFAULT_VOICE_FEMALE = "tr-TR-EmelNeural"
 
-# Baseline hız boost — tüm karakterlere uygulanır. Daha canlı, enerjik konuşma.
+# Yabancı diller için edge-tts sesleri
+EDGE_VOICES_BY_LANG = {
+    "tr": "tr-TR-AhmetNeural",
+    "en": "en-US-GuyNeural",            # Erkek, derin
+    "en-uk": "en-GB-RyanNeural",        # Manchester aksanı yakın
+    "pt": "pt-PT-DuarteNeural",         # Portekiz Portekizcesi (Bernardo Silva)
+    "pt-br": "pt-BR-AntonioNeural",     # Brezilya Portekizcesi (Alex de Souza)
+    "ar": "ar-SA-HamedNeural",          # Suudi Arapça (Şeyh)
+    "es": "es-ES-AlvaroNeural",         # İspanyolca
+    "it": "it-IT-DiegoNeural",          # İtalyanca (Icardi)
+    "de": "de-DE-ConradNeural",
+    "fr": "fr-FR-HenriNeural",
+}
+
 BASE_RATE_BOOST = 25  # %
 
 
 @dataclass(frozen=True)
 class VoiceProfile:
+    """Bir karakterin ses imzası.
+
+    provider="edge"   → voice = edge-tts ID (tr-TR-AhmetNeural vs.)
+    provider="openai" → voice = OpenAI ses adı (onyx, ash, verse vs.)
+    instructions      → OpenAI için karakter direktifi
+    """
+    provider: Provider = "edge"
     voice: str = DEFAULT_VOICE_MALE
-    rate: str = "+0%"
-    pitch: str = "+0Hz"
-    volume: str = "+0%"
+    rate: str = "+0%"      # edge-tts için
+    pitch: str = "+0Hz"    # edge-tts için
+    volume: str = "+0%"    # edge-tts için
+    instructions: str | None = None  # OpenAI için karakter direktifi
 
 
 def _rate(delta: int) -> str:
-    """Karakter rate'i + baseline boost. Pozitif/negatif işaretiyle döner."""
     total = BASE_RATE_BOOST + delta
     sign = "+" if total >= 0 else ""
     return f"{sign}{total}%"
 
 
-# Karakter ismi → profile. Eksik karakter default profile alır.
-# Buradaki delta değerleri BASE_RATE_BOOST üzerine ekleniyor.
+# === ANA KARAKTERLER → OpenAI (daha ayırt edilebilir) ===
+# Her ana karaktere kendi sesini ve "instructions" karakter direktifini ata.
+
 VOICE_PROFILES: dict[str, VoiceProfile] = {
-    # Fenerbahçe
-    "Aziz Yıldırım":      VoiceProfile(rate=_rate(-5),   pitch="-10Hz"),  # net=+20%
-    "Ali Koç":            VoiceProfile(rate=_rate(0),    pitch="+0Hz"),   # net=+25%
-    "Alex de Souza":      VoiceProfile(rate=_rate(-3),   pitch="+3Hz"),   # net=+22%
-    "Volkan Demirel":     VoiceProfile(rate=_rate(15),   pitch="+5Hz"),   # net=+40% (hararetli)
+    # ========== Fenerbahçe ==========
+    "Aziz Yıldırım": VoiceProfile(
+        provider="openai",
+        voice="onyx",
+        instructions=(
+            "Türk eski futbol başkanı. Yaşlı, otoriter, demir yumruk. "
+            "Çabuk sinirlenen, masayı yumruklayan, sert-kararlı ton. "
+            "Konuşma hızı orta, vurgular sert."
+        ),
+    ),
+    "Ali Koç": VoiceProfile(
+        provider="openai",
+        voice="echo",
+        instructions=(
+            "Türk holding başkanı, sakin, ölçülü, kurumsal. "
+            "Soğukkanlı, kelime seçen, hafif mesafeli. Hız: orta-yavaş."
+        ),
+    ),
+    "Alex de Souza": VoiceProfile(
+        provider="edge",
+        voice="pt-BR-AntonioNeural",  # Brezilya Portekizcesi
+        rate=_rate(-3),
+        pitch="+3Hz",
+    ),
+    "Volkan Demirel": VoiceProfile(
+        provider="openai",
+        voice="verse",
+        instructions=(
+            "Türk eski kaleci, motivasyon abisi. Yüksek enerjili, bağıran, "
+            "tutkulu. Hız hızlı, ses yüksek. Sahanın içinden konuşur gibi."
+        ),
+    ),
 
-    # Galatasaray
-    "Fatih Terim":        VoiceProfile(rate=_rate(-3),   pitch="-5Hz"),   # net=+22% (dramatik ama dinamik)
-    "Gheorghe Hagi":      VoiceProfile(rate=_rate(5),    pitch="+2Hz"),   # net=+30%
-    "Hakan Şükür":        VoiceProfile(rate=_rate(0),    pitch="+0Hz"),   # net=+25%
-    "Mustafa Cengiz":     VoiceProfile(rate=_rate(-3),   pitch="-8Hz"),   # net=+22%
+    # ========== Galatasaray ==========
+    "Fatih Terim": VoiceProfile(
+        provider="openai",
+        voice="ash",
+        instructions=(
+            "Türk efsane teknik direktör, İmparator. "
+            "Yaşlı, derin, dramatik. 'Allah'ın izniyle' gibi kalıplar kullanır. "
+            "Yavaş, ağır, vurgulu. Otoriter ama duygusal."
+        ),
+    ),
+    "Gheorghe Hagi": VoiceProfile(
+        provider="edge",
+        voice="ro-RO-EmilNeural",  # Romence — Hagi Romen
+        rate=_rate(5),
+        pitch="+2Hz",
+    ),
+    "Hakan Şükür": VoiceProfile(
+        provider="openai",
+        voice="alloy",
+        instructions="Türk eski golcü. Sakin, normal hızda, nostaljik ton.",
+    ),
+    "Mustafa Cengiz": VoiceProfile(
+        provider="openai",
+        voice="onyx",
+        instructions=(
+            "Türk eski Galatasaray başkanı, kavgacı. Sinirli, parmak sallayan, "
+            "ses yüksek, hızlı konuşan."
+        ),
+    ),
+    "Dursun Özbek": VoiceProfile(
+        provider="openai",
+        voice="sage",
+        instructions=(
+            "Türk Galatasaray güncel başkanı, iş insanı. Sakin, ölçülü, "
+            "kurumsal ama hafif köşeli espriler. Yaşlı-ortayaş arası ton."
+        ),
+    ),
 
-    # Beşiktaş
-    "Şenol Güneş":        VoiceProfile(rate=_rate(-10),  pitch="-12Hz"),  # net=+15% (yavaş baba ama yine de canlı)
-    "Sergen Yalçın":      VoiceProfile(rate=_rate(5),    pitch="+5Hz"),   # net=+30%
-    "Pascal Nouma":       VoiceProfile(rate=_rate(15),   pitch="+12Hz"),  # net=+40% (eğlenceli)
-    "Süleyman Seba":      VoiceProfile(rate=_rate(-5),   pitch="-3Hz"),   # net=+20%
+    # ========== Beşiktaş ==========
+    "Şenol Güneş": VoiceProfile(
+        provider="openai",
+        voice="onyx",
+        instructions=(
+            "Türk efsane teknik direktör, baba figürü. "
+            "ÇOK yaşlı sesli, yavaş, ağır, baba-dede gibi. "
+            "Filozof tonu, ders veren. Hız yavaş."
+        ),
+    ),
+    "Sergen Yalçın": VoiceProfile(
+        provider="openai",
+        voice="verse",
+        instructions=(
+            "Türk eski 10 numara, asi yıldız. Kayıtsız, hafif alaycı, "
+            "rock-and-roll havası. Orta yaşlı erkek."
+        ),
+    ),
+    "Pascal Nouma": VoiceProfile(
+        provider="edge",
+        voice="fr-FR-HenriNeural",  # Fransızca — Nouma Fransız
+        rate=_rate(15),
+        pitch="+12Hz",
+    ),
+    "Süleyman Seba": VoiceProfile(
+        provider="openai",
+        voice="sage",
+        instructions=(
+            "Türk efsane Beşiktaş başkanı, beyefendi. "
+            "Çok yaşlı, ağır, vakur, bilge ses. Eski Türkçe kalıplar kullanır."
+        ),
+    ),
 
-    # Trabzonspor
-    "Şota Arveladze":     VoiceProfile(rate=_rate(0),    pitch="+2Hz"),   # net=+25%
-    "Burak Yılmaz":       VoiceProfile(rate=_rate(0),    pitch="-3Hz"),   # net=+25%
-    "Ahmet Suat Özyazıcı": VoiceProfile(rate=_rate(-8),   pitch="-10Hz"),  # net=+17%
+    # ========== Trabzonspor ==========
+    "Şota Arveladze": VoiceProfile(
+        provider="edge",
+        voice="ka-GE-EkaNeural",  # Gürcüce — Şota Gürcü (kadın sesi olabilir ama Gürcüce için tek seçenek)
+        rate=_rate(0),
+        pitch="-5Hz",  # erkek için kalın
+    ),
+    "Burak Yılmaz": VoiceProfile(
+        provider="openai",
+        voice="echo",
+        instructions=(
+            "Türk dramatik golcü, Trabzon evladı. "
+            "Tutkulu, vurgulu, gözleri parlayan ton. Karadeniz havası."
+        ),
+    ),
+    "Ahmet Suat Özyazıcı": VoiceProfile(
+        provider="openai",
+        voice="onyx",
+        instructions=(
+            "Türk efsane teknik direktör, Trabzon'un sembolü. "
+            "Çok yaşlı, ağır, Karadeniz tonu, baba-dede karışımı."
+        ),
+    ),
+
+    # ========== Yabancı karakterler (HIKAYE) ==========
+    "Bernardo Silva": VoiceProfile(
+        provider="edge",
+        voice="pt-PT-DuarteNeural",  # Portekiz Portekizcesi
+        rate=_rate(-5),
+        pitch="+5Hz",
+    ),
+    "Şeyh Al-Mansour": VoiceProfile(
+        provider="edge",
+        voice="ar-SA-HamedNeural",  # Suudi Arapça
+        rate=_rate(-10),
+        pitch="-8Hz",
+    ),
+    "Jorge Mendes": VoiceProfile(
+        provider="edge",
+        voice="en-GB-RyanNeural",  # İngiliz/Avrupa İngilizcesi
+        rate=_rate(15),  # hızlı konuşur — menejer
+        pitch="+0Hz",
+    ),
 }
 
 
-def get_voice_profile(character_name: str) -> VoiceProfile:
-    """Bilinmeyen karakter → default (baseline boost ile)."""
-    return VOICE_PROFILES.get(character_name, VoiceProfile(rate=_rate(0)))
+def get_voice_profile(character_name: str, language: str | None = None) -> VoiceProfile:
+    """Karakter ismine göre profil getir.
+
+    Args:
+        language: Sahnenin dili (HIKAYE'de scene.language). Eğer karakter
+            profilinde yoksa ve language belirtilmişse, default edge sesini
+            o dile çevirir (Bernardo Silva 'en' konuşursa İngiliz sesi).
+    """
+    profile = VOICE_PROFILES.get(character_name)
+
+    if profile is None:
+        # Bilinmeyen karakter — language varsa onunla başla
+        if language and language in EDGE_VOICES_BY_LANG:
+            return VoiceProfile(provider="edge", voice=EDGE_VOICES_BY_LANG[language], rate=_rate(0))
+        return VoiceProfile(provider="edge", voice=DEFAULT_VOICE_MALE, rate=_rate(0))
+
+    # Karakter profili var ama sahne farklı dilde — override (Bernardo İngilizce konuşuyorsa)
+    if language and language != "tr" and profile.provider == "edge":
+        # Eğer karakter zaten bu dilde konuşuyorsa, aynı bırak
+        if language in EDGE_VOICES_BY_LANG:
+            current_voice = profile.voice
+            target_voice = EDGE_VOICES_BY_LANG[language]
+            if not current_voice.startswith(language[:2]):
+                return VoiceProfile(
+                    provider="edge",
+                    voice=target_voice,
+                    rate=profile.rate,
+                    pitch=profile.pitch,
+                    volume=profile.volume,
+                )
+
+    return profile

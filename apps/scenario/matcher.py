@@ -58,7 +58,41 @@ def pick_characters(clubs: list[Club], max_per_club: int = 2, session: Session |
     return characters
 
 
+def match_characters_by_name(text: str, session: Session) -> list[Character]:
+    """Haberde adı geçen karakterleri bul (kulüpten bağımsız).
+
+    Bernardo Silva, Jorge Mendes, Şeyh Al-Mansour gibi bağımsız karakterler
+    bu yolla cast'a girer.
+    """
+    normalized = _normalize(text)
+    matched: list[Character] = []
+
+    all_chars = session.scalars(select(Character)).all()
+    for ch in all_chars:
+        # Tam ad veya soyad geçiyor mu?
+        name_norm = _normalize(ch.name)
+        if name_norm in normalized:
+            matched.append(ch)
+            continue
+        # Sadece soyad da kabul (Bernardo Silva → "silva", Al-Mansour → "mansour")
+        parts = ch.name.split()
+        if len(parts) >= 2:
+            last = _normalize(parts[-1])
+            if len(last) > 3 and last in normalized:
+                matched.append(ch)
+    return matched
+
+
 def match_cast(text: str, session: Session) -> CastMatch:
     clubs = match_clubs(text, session)
     characters = pick_characters(clubs, session=session)
+
+    # Bağımsız karakter eşleşmesi (Bernardo Silva, menejer, Arap yatırımcı vs.)
+    by_name = match_characters_by_name(text, session)
+    seen_ids = {c.id for c in characters}
+    for ch in by_name:
+        if ch.id not in seen_ids:
+            characters.append(ch)
+            seen_ids.add(ch.id)
+
     return CastMatch(clubs=clubs, characters=characters)

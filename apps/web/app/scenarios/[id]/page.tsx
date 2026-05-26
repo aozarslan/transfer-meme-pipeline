@@ -41,6 +41,46 @@ const TEMPLATE_LABELS: Record<string, string> = {
   ic_ses: "İç Ses",
   taraftar_reaksiyon: "Taraftar Reaksiyon",
   part_serisi: "Part Serisi",
+  hikaye: "🎬 Hikaye (Mini Film)",
+};
+
+const LOCATION_LABELS: Record<string, string> = {
+  ofis: "🏢 Ofis",
+  stadyum: "🏟 Stadyum",
+  telefon: "📞 Telefon",
+  havaalani: "✈️ Havaalanı",
+  ucak: "🛫 Uçak içi",
+  ev: "🏠 Ev",
+  restoran: "🍽 Restoran",
+  banka: "🏦 Banka",
+  sokak: "🛣 Sokak",
+  rop: "🎤 Röportaj",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  konusuyor: "konuşuyor",
+  telefonda: "📞 telefonda",
+  yuruyor: "🚶 yürüyor",
+  para_sayiyor: "💵 para sayıyor",
+  valiz_cekiyor: "🧳 valiz çekiyor",
+  ucaga_biniyor: "🛫 uçağa biniyor",
+  el_sikisiyor: "🤝 el sıkışıyor",
+  masa_yumrukluyor: "👊 masa yumrukluyor",
+  oturuyor: "🪑 oturuyor",
+  facepalm: "🤦 facepalm",
+  imza_atiyor: "✍️ imza atıyor",
+};
+
+const LANG_LABELS: Record<string, string> = {
+  tr: "🇹🇷 TR",
+  en: "🇬🇧 EN",
+  pt: "🇵🇹 PT",
+  "pt-br": "🇧🇷 PT-BR",
+  ar: "🇸🇦 AR",
+  es: "🇪🇸 ES",
+  it: "🇮🇹 IT",
+  de: "🇩🇪 DE",
+  fr: "🇫🇷 FR",
 };
 
 export default function ScenarioDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -538,17 +578,49 @@ function SceneViewCard({ scene, scenarioId, sceneIdx }: { scene: Scene; scenario
     setPlaying(true);
     audio.play().catch(() => { setPlaying(false); });
   };
+  const isStory = !!(scene.location || scene.action || scene.language);
+  const lang = scene.language || "tr";
+  const isForeign = lang !== "tr";
+
   return (
-    <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+    <div className={`p-4 rounded-xl bg-[var(--color-surface)] border ${
+      isStory ? "border-purple-500/30" : "border-[var(--color-border)]"
+    }`}>
       <div className="flex items-center gap-3 mb-2">
-        <div className="w-8 h-8 rounded-full bg-[var(--color-accent)]/15 text-[var(--color-accent)] flex items-center justify-center text-sm font-bold">
+        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+          isStory ? "bg-purple-500/15 text-purple-300" : "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+        }`}>
           {scene.scene_id}
         </div>
-        <div className="flex-1">
-          <div className="font-bold text-sm">{scene.character}</div>
-          <div className="text-xs text-[var(--color-text-muted)]">
-            {scene.emotion}
-            {scene.gesture ? ` • ${scene.gesture}` : ""} • {scene.duration_ms}ms
+        <div className="flex-1 min-w-0">
+          <div className="font-bold text-sm flex items-center gap-1.5 flex-wrap">
+            {scene.character}
+            {isForeign && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono">
+                {LANG_LABELS[lang] || lang}
+              </span>
+            )}
+          </div>
+          <div className="text-xs text-[var(--color-text-muted)] flex items-center gap-1.5 flex-wrap">
+            {scene.location && (
+              <span className="px-1.5 py-0.5 rounded bg-[var(--color-surface-2)]">
+                {LOCATION_LABELS[scene.location] || scene.location}
+              </span>
+            )}
+            {scene.action && (
+              <span className="px-1.5 py-0.5 rounded bg-[var(--color-surface-2)]">
+                {ACTION_LABELS[scene.action] || scene.action}
+              </span>
+            )}
+            {scene.prop && (
+              <span className="px-1.5 py-0.5 rounded bg-[var(--color-accent)]/10 text-[var(--color-accent)]">
+                {scene.prop}
+              </span>
+            )}
+            {scene.camera && (
+              <span className="text-[10px] font-mono opacity-70">📷 {scene.camera}</span>
+            )}
+            <span>{scene.emotion}{scene.gesture ? ` • ${scene.gesture}` : ""} • {scene.duration_ms}ms</span>
           </div>
         </div>
         <button
@@ -562,6 +634,11 @@ function SceneViewCard({ scene, scenarioId, sceneIdx }: { scene: Scene; scenario
       </div>
       <div className="pl-11">
         <p className="text-[15px] italic mb-1">"{scene.dialog}"</p>
+        {scene.subtitle_tr && (
+          <p className="text-xs text-purple-300 mt-1">
+            <span className="opacity-70">↳ TR altyazı:</span> "{scene.subtitle_tr}"
+          </p>
+        )}
         {scene.visual_note && (
           <p className="text-xs text-[var(--color-text-muted)] mt-2">
             <span className="font-semibold">Görsel:</span> {scene.visual_note}

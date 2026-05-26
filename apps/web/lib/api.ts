@@ -77,6 +77,13 @@ export type Scene = {
   duration_ms: number;
   emotion?: string;
   gesture?: string;
+  // HIKAYE şablonu için ek alanlar
+  language?: string;       // "tr"|"en"|"pt"|"ar"|...
+  subtitle_tr?: string;    // yabancı dilse Türkçe altyazı
+  location?: string;       // "ofis"|"havaalani"|"ucak"|...
+  action?: string;         // "telefonda"|"yuruyor"|"para_sayiyor"|...
+  prop?: string;           // "para_destesi"|"telefon"|"valiz"|...
+  camera?: string;         // "wide"|"medium"|"close"|"tracking"
 };
 
 export const EMOTIONS = [
@@ -95,6 +102,7 @@ export const TEMPLATES = [
   { value: "ic_ses", label: "İç Ses" },
   { value: "taraftar_reaksiyon", label: "Taraftar Reaksiyon" },
   { value: "part_serisi", label: "Part Serisi" },
+  { value: "hikaye", label: "🎬 Hikaye (Mini Film)" },
 ] as const;
 
 export type ScenarioItem = {

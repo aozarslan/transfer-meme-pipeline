@@ -102,16 +102,29 @@ def estimate_word_boundaries(text: str, total_duration_ms: int) -> list[WordBoun
 
 
 def synthesize(
-    text: str, character_name: str | None = None, *, force: bool = False
+    text: str,
+    character_name: str | None = None,
+    *,
+    language: str | None = None,
+    force: bool = False,
 ) -> TTSResult:
-    """Tek replik için mp3 üret.
+    """Tek replik için mp3 üret. Provider'a göre dispatch eder.
 
     Args:
         text: Söylenecek replik.
-        character_name: Profile lookup için (None → default).
+        character_name: Profile lookup için.
+        language: Sahne dili (HIKAYE için — Bernardo "en" konuşursa İngiliz sesi).
         force: True ise cache atla.
     """
-    profile = get_voice_profile(character_name) if character_name else VoiceProfile()
+    profile = (
+        get_voice_profile(character_name, language=language) if character_name
+        else VoiceProfile()
+    )
+
+    if profile.provider == "openai":
+        return _synthesize_openai_dispatch(text, profile, character_name, force=force)
+
+    # edge-tts yolu
     key = _cache_key(text, profile)
     output = CACHE_DIR / f"{key}.mp3"
 
@@ -120,11 +133,11 @@ def synthesize(
             output_path=output,
             duration_estimate_ms=_estimate_ms(text),
             cached=True,
-            word_boundaries=[],  # caller hesaplayacak
+            word_boundaries=[],
         )
 
     log.info(
-        f"[cyan]TTS[/] {character_name or '?'} "
+        f"[cyan]edge-TTS[/] {character_name or '?'} "
         f"({profile.voice} rate={profile.rate} pitch={profile.pitch}): "
         f"{text[:60]!r}…"
     )
@@ -135,6 +148,49 @@ def synthesize(
         cached=False,
         word_boundaries=[],
     )
+
+
+def _synthesize_openai_dispatch(
+    text: str,
+    profile: VoiceProfile,
+    character_name: str | None,
+    *,
+    force: bool,
+) -> TTSResult:
+    """OpenAI TTS yolu — fail olursa edge-tts'e fallback."""
+    try:
+        from apps.tts.openai_tts import synthesize_openai
+        result = synthesize_openai(
+            text,
+            voice=profile.voice,
+            instructions=profile.instructions,
+            force=force,
+        )
+        return TTSResult(
+            output_path=result.output_path,
+            duration_estimate_ms=_estimate_ms(text),
+            cached=result.cached,
+            word_boundaries=[],
+        )
+    except Exception as exc:
+        log.warning(
+            f"[yellow]OpenAI TTS başarısız ({character_name}): {exc} — edge-tts'e fallback[/]"
+        )
+        # Fallback: edge-tts default Türkçe ses
+        fallback_profile = VoiceProfile(
+            voice="tr-TR-AhmetNeural",
+            rate="+25%",
+        )
+        key = _cache_key(text, fallback_profile)
+        output = CACHE_DIR / f"{key}.mp3"
+        if not output.exists() or force:
+            asyncio.run(_generate_async(text, fallback_profile, output))
+        return TTSResult(
+            output_path=output,
+            duration_estimate_ms=_estimate_ms(text),
+            cached=False,
+            word_boundaries=[],
+        )
 
 
 def _estimate_ms(text: str) -> int:

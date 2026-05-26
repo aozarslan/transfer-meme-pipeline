@@ -57,6 +57,7 @@ class ScenarioTemplate(str, enum.Enum):
     IC_SES = "ic_ses"
     TARAFTAR_REAKSIYON = "taraftar_reaksiyon"
     PART_SERISI = "part_serisi"
+    HIKAYE = "hikaye"  # Çok mekânlı, aksiyonlu mini-film (6-10 sahne)
 
 
 # --- Kaynaklar ---

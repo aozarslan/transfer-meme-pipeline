@@ -182,11 +182,137 @@ Cliffhanger. Son sahne yarım kalır — meraklı bir cümle: "...tam o sırada.
 caption'da "Bölüm 2 yarın 20:00" notu olsun.
 Format mizah + drama karışımı.
 """,
+    ScenarioTemplate.HIKAYE: """\
+ŞABLON: HİKAYE (MİNİ KISA FİLM — ÇOK MEKÂNLI, AKSİYONLU)
+
+Bu şablon FARKLI. Konuşan kafa değil — GERÇEK HAYAT HİKAYESİ.
+6-10 sahne. Her sahne FARKLI MEKÂNDA, FARKLI AKSİYONLA.
+
+# YAPI (3 perde)
+PERDE 1 (Kurulum, 2-3 sahne):
+- Olayın doğuşu (kulüpler ilgileniyor, başkan duyuyor)
+- Karakter tanıtımı
+PERDE 2 (Yükseliş, 2-3 sahne):
+- Müzakere, telefon, kararsızlık, dış faktör girişi
+PERDE 3 (Twist + Çözüm, 2-4 sahne):
+- Beklenmedik olay (para, başka kulüp, vize)
+- Karakter karar veriyor (hareket eder)
+- PUNCHLINE — son sahne ironik son
+
+# MEKÂN ÇEŞİTLİLİĞİ — ZORUNLU
+Her sahnede `location` alanı doldurmalı. Mekânlar:
+- "ofis"          — kulüp ofisi/yönetim odası
+- "stadyum"       — saha kenarı / boş tribün
+- "telefon"       — split-screen iki yanlı arama
+- "havaalani"     — check-in / yolcu salonu
+- "ucak"          — kabin içi / pencere
+- "ev"            — oturma odası / mutfak
+- "restoran"      — masa başı görüşme
+- "banka"         — kasa / para sayım
+- "sokak"         — yürürken / arabada
+- "rop"           — basın/röportaj
+
+# AKSİYON — KARAKTER DURMASIN
+Her sahnede `action` alanı: "konusuyor"/"telefonda"/"yuruyor"/"para_sayiyor"/
+"valiz_cekiyor"/"ucaga_biniyor"/"el_sikisiyor"/"masa_yumrukluyor"/"oturuyor".
+Karakter sadece kafa sallayıp konuşmasın — aksiyon yapsın.
+
+# PROP — SAHNEDE OBJELER
+Her sahnede `prop` (opsiyonel): "para_destesi"/"telefon"/"sozlesme"/
+"valiz"/"kahve"/"pasaport"/"ucak_bileti"/"saat".
+
+# YABANCI KARAKTER → KENDİ DİLİ
+Eğer karakter yabancıysa (Bernardo Silva, Mauro Icardi, vb.):
+- `language`: "pt" (Portekizce) | "en" (İngilizce) | "ar" (Arapça) | "es" | "it"
+- `dialog`: kendi dilinde 1 cümle
+- `subtitle_tr`: Türkçe altyazı (komik çeviri olabilir)
+
+Türk karakterler için: `language: "tr"`, `subtitle_tr` boş.
+
+# KAMERA AÇISI
+`camera`: "wide" (geniş plan) | "medium" (göğüsten) | "close" (yakın yüz) | "tracking" (takip).
+Sahneden sahneye DEĞİŞSİN — sinematik his.
+
+# ÖRNEK AKIŞ (Bernardo Silva → Arabistan)
+
+Sahne 1 — Aziz Yıldırım, location:ofis, action:masa_yumrukluyor, prop:sozlesme, camera:medium, emotion:hararetli:
+"Bernardo Silva mı? Onu ben Kadıköy'e getiririm, çay bahçesinde kombineyle imzayı atar!"
+
+Sahne 2 — Dursun Özbek, location:ofis, action:telefonda, prop:telefon, camera:close, emotion:alaycı:
+"Aziz Bey'i tanırım, o sözleşmeyi peçeteye yazar. Biz İstinye Park'tan yapacağız."
+
+Sahne 3 — Bernardo Silva (language:pt), location:ev, action:konusuyor, prop:telefon, camera:close, emotion:şaşkın:
+dialog: "Manchester é melhor que Istambul, certo?"
+subtitle_tr: "Manchester İstanbul'dan iyidir, değil mi?"
+
+Sahne 4 — Bernardo Silva (language:en), location:telefon, action:telefonda, prop:telefon, camera:medium, emotion:sinirli:
+dialog: "Turkey? What Turkey? I'm not going there!"
+subtitle_tr: "Türkiye mi? Ne Türkiyesi yav?"
+
+Sahne 5 — Arap Yatırımcı (language:ar), location:banka, action:para_sayiyor, prop:para_destesi, camera:wide, emotion:sakin:
+dialog: "25 milyon euro... naqdan."
+subtitle_tr: "25 milyon euro... nakit."
+
+Sahne 6 — Bernardo Silva, location:havaalani, action:valiz_cekiyor, prop:valiz, camera:tracking, emotion:tutkulu:
+dialog: "I take my money and I leave!"
+subtitle_tr: "Paramı alır giderim!"
+
+Sahne 7 — Aziz Yıldırım, location:ofis, action:facepalm, camera:close, emotion:hüzünlü:
+"Kombine fiyatlarını Aziz'in maaşına bağladım, ama Bernardo'yu Araplar aldı..."
+
+Sahne 8 — Bernardo Silva, location:ucak, action:oturuyor, prop:kahve, camera:medium, emotion:alaycı — **PUNCHLINE**:
+dialog: "Istanbul? Maybe next life."
+subtitle_tr: "İstanbul mu? Belki başka hayatta."
+
+→ Bu senaryoda: 5 farklı mekân, 7 farklı aksiyon, 3 farklı dil, twist son.
+
+# UZUNLUK — HİKAYE FARKLI
+- 30-60 saniye toplam. 6-10 sahne. Her sahne 3-6 saniye.
+- duration_seconds: 30-60 arası.
+
+# ÖZEL ÖZ-DENETİM (HIKAYE şablonu için)
+- [ ] En az 4 FARKLI mekân var mı?
+- [ ] Yabancı karakter varsa kendi dilinde mi konuşuyor?
+- [ ] 3 perde yapısı (kurulum-yükseliş-twist) var mı?
+- [ ] Her sahnede action+location dolu mu?
+- [ ] Son sahne PUNCHLINE TWIST mi?
+- [ ] Aksiyon var mı, yoksa hepsi konuşan kafa mı?
+""",
 }
 
 
+HIKAYE_JSON_SCHEMA = """
+{
+  "title": "string (kısa, vurucu Türkçe başlık)",
+  "hook": "string (açılış cümlesi)",
+  "story_setup": "string (1-2 cümle hikâye özeti)",
+  "duration_seconds": "integer (30-60 arası)",
+  "scenes": [
+    {
+      "scene_id": "integer",
+      "character": "string",
+      "language": "tr|en|pt|ar|es|it|de|fr (default tr)",
+      "dialog": "string (karakter kendi dilinde)",
+      "subtitle_tr": "string (yabancı dilse Türkçe altyazı)",
+      "location": "ofis|stadyum|telefon|havaalani|ucak|ev|restoran|banka|sokak|rop",
+      "action": "konusuyor|telefonda|yuruyor|para_sayiyor|valiz_cekiyor|ucaga_biniyor|el_sikisiyor|masa_yumrukluyor|oturuyor|facepalm|imza_atiyor",
+      "prop": "string (opsiyonel: para_destesi|telefon|sozlesme|valiz|kahve|pasaport|ucak_bileti)",
+      "camera": "wide|medium|close|tracking",
+      "duration_ms": "integer (3000-6000)",
+      "emotion": "dramatik|alaycı|hüzünlü|hararetli|sakin|şaşkın|sinirli|tutkulu",
+      "gesture": "nod|shake|point|shrug|raise-fist|facepalm|laugh"
+    }
+  ],
+  "caption": "string",
+  "hashtags": ["string"]
+}
+"""
+
+
 def build_system_prompt(template: ScenarioTemplate, humor_level: int) -> str:
-    base = BASE_SYSTEM.format(schema=SCENARIO_JSON_SCHEMA)
+    # HIKAYE şablonunun şeması farklı (location/action/prop/language alanları)
+    schema = HIKAYE_JSON_SCHEMA if template == ScenarioTemplate.HIKAYE else SCENARIO_JSON_SCHEMA
+    base = BASE_SYSTEM.format(schema=schema)
     template_text = TEMPLATE_INSTRUCTIONS[template]
     return f"{base}\n\n{template_text}"
 

@@ -230,7 +230,12 @@ def _generate_scene_audio(scenes: list[dict], remotion_dir: Path) -> list[dict]:
             enriched.append(scene)
             continue
 
-        tts = synthesize(dialog, scene.get("character"))
+        # HIKAYE şablonu: scene.language='en'/'pt'/'ar' ise o dil sesi seçilir
+        tts = synthesize(
+            dialog,
+            scene.get("character"),
+            language=scene.get("language"),
+        )
         # Audio processing (sadece yeni üretilenler için, cached'i tekrar işleme)
         if not tts.cached:
             # 1. Silence trim → tempo
