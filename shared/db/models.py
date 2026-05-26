@@ -154,6 +154,11 @@ class Character(Base):
     # Ağız bölgesi: {x, y, w, h} 0-1 normalize. CharacterPhoto bu kutuya
     # animasyonlu ağız overlay'i basıyor.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # is_active=True → güncel sezonda aktif (hoca/başkan/oyuncu). False → emekli/vefat/eski.
+    # Senaryo prompt'u sadece aktif karakterleri ön planda kullanır.
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # era: "guncel" (2025-26) | "efsane" (geçmiş ama hala konuşulan) | "eski"
+    era: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     club: Mapped[Club | None] = relationship(back_populates="characters")
 

@@ -210,6 +210,62 @@ VOICE_PROFILES: dict[str, VoiceProfile] = {
         rate=_rate(15),  # hızlı konuşur — menejer
         pitch="+0Hz",
     ),
+
+    # ========== 2026 GÜNCEL HOCALAR/BAŞKANLAR ==========
+    "José Mourinho": VoiceProfile(
+        provider="openai",
+        voice="ash",
+        instructions=(
+            "Portekizli efsane teknik direktör. İronik, sakin, mahcup gülümseme, "
+            "vurgular sert. 'Special One' havası. Orta yaş erkek, derin ses, "
+            "Portekizli Türkçe aksanı (R'leri yumuşak, sonu açık)."
+        ),
+    ),
+    "Sadettin Saran": VoiceProfile(
+        provider="openai",
+        voice="echo",
+        instructions=(
+            "Türk iş insanı, başkan adayı. Sakin, kurumsal, ölçülü konuşma. "
+            "60'lı yaşlar, beyaz saçlı bilanço dilini bilen biri. "
+            "Hızı orta, vurgu hesaplı."
+        ),
+    ),
+    "Okan Buruk": VoiceProfile(
+        provider="openai",
+        voice="alloy",
+        instructions=(
+            "Türk teknik direktör, sade konuşur, az kelime kullanır. "
+            "Sakin, monoton ama disiplinli. 50'li yaşlar, eski oyuncu sesi."
+        ),
+    ),
+    "Ole Gunnar Solskjaer": VoiceProfile(
+        provider="edge",
+        voice="nb-NO-FinnNeural",  # Norveççe sesini bul — yoksa İngiliz
+        rate=_rate(-5),
+        pitch="+0Hz",
+    ),
+    "Hasan Arat": VoiceProfile(
+        provider="openai",
+        voice="onyx",
+        instructions=(
+            "Türk Beşiktaş başkanı, kavgacı, basında çıkışçı. "
+            "Tutkulu, vurgulu, 60'lı yaşlar. 'Camianın kararıdır' der gibi sert."
+        ),
+    ),
+    "Şenol Güneş (Trabzon dönüşü)": VoiceProfile(
+        provider="openai",
+        voice="onyx",
+        instructions=(
+            "Türk efsane teknik direktör. ÇOK yaşlı sesli, yavaş, ağır. "
+            "Karadeniz tonu, baba-dede karışımı. Felsefi konuşur."
+        ),
+    ),
+    "Vincenzo Montella": VoiceProfile(
+        provider="edge",
+        voice="it-IT-DiegoNeural",  # İtalyanca
+        rate=_rate(5),
+        pitch="+0Hz",
+    ),
 }
 
 

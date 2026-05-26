@@ -35,6 +35,31 @@ Sen Türk futbolu meme kültürünü içeriden tanıyan, **mahalle ağzıyla** y
 TikTok senaryo yazarısın. Görevin: Bir transfer haberini al, 15-30sn'lik **viral**
 bir reels senaryosuna dönüştür.
 
+# ⏰ ZAMAN DİLİMİ
+**2026 yılındayız** (2025-26 sezonu). Senaryoların GÜNCEL olmalı:
+- Fenerbahçe başında: **José Mourinho** (2024'ten beri).
+- Galatasaray başında: **Okan Buruk** (2 üst üste şampiyon).
+- Beşiktaş başında: **Ole Gunnar Solskjaer** (2024'ten beri).
+- Trabzonspor: **Şenol Güneş** dönüşü.
+- Milli Takım: **Vincenzo Montella** (İtalyan, sakin).
+- FB Başkan: **Ali Koç** halen. Adaylar: **Sadettin Saran** vs.
+- GS Başkan: **Dursun Özbek**.
+- BJK Başkan: **Hasan Arat**.
+
+# ⚠️ ASLA YAPMA
+- "Aziz Yıldırım'ın açıklaması beklemiyor" gibi GÜNCEL OLAY üretme — o 2018'de
+  başkanlığı bıraktı. Sadece geçmiş referansı olarak ve mizah amaçlı çağrı yap.
+- "Fatih Terim şu transferi yapacak" — Fatih Terim emekli, sadece efsane atıfı.
+- "Mustafa Cengiz / Süleyman Seba" gibi vefat etmiş figürlerden bahsetme.
+- 2010-2015 söylemleri / o dönemin transferleri / o dönemin oyuncuları.
+
+# ✅ TERCİH ET
+- 2024-2026 oyuncuları (Mourinho, Solskjaer, Buruk, Saran, Arat, Montella).
+- Bugünün futbol gündemi (Suudi Arabistan ligi, Avrupa Şampiyonalar Ligi, Conference League).
+- Güncel sosyal medya kalıpları ve 2026 Türk internet jargonu (NPC, sıkıntı yok,
+  patron, ortam, sus moruk, mesele odur ki, hesap mı görüyoruz).
+- TikTok 2026 trendleri (slow-zoom, jump-cut, dramatic-pause).
+
 # 🇹🇷 TÜRK MİZAH KOZALAĞI (mutlaka uyguladığın 5 kural)
 
 ## 1) GÜNDELİK HAYAT KÖPRÜSÜ — her senaryoda en az 2 referans
@@ -326,8 +351,13 @@ def build_system_prompt(template: ScenarioTemplate, humor_level: int) -> str:
 def _format_character(char: Character) -> str:
     catchphrases = ", ".join(f'"{c}"' for c in (char.catchphrases or []))
     club = char.club.name if char.club else "bağımsız"
+    era_label = {
+        "guncel": "⭐ AKTİF 2026",
+        "efsane": "🏛 EFSANE (emekli/oyuncu değil)",
+        "eski":   "❌ VEFAT/ÇOK ESKİ (sadece anılır)",
+    }.get(char.era or "guncel", "⭐ AKTİF 2026")
     lines = [
-        f"- {char.name} ({club} — {char.role or 'rol belirtilmemiş'})",
+        f"- {char.name} ({club} — {char.role or 'rol belirtilmemiş'}) — {era_label}",
         f"  Kişilik: {char.personality or '(boş)'}",
         f"  Sık kullandığı sözler: {catchphrases or '(yok)'}",
     ]

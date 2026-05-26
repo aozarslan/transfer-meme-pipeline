@@ -399,6 +399,37 @@ def score_single_news(news_id: int) -> NewsOut:
         return NewsOut.from_orm(scored)
 
 
+@app.post("/api/news/{news_id}/enrich")
+def enrich_single_news(news_id: int) -> dict:
+    """Tek haberi LLM ile zenginleştir (özet + key entities + event type)."""
+    from apps.ingestion.enricher import enrich_news
+    with session_scope() as s:
+        n = s.get(News, news_id)
+        if not n:
+            raise HTTPException(404, "Haber bulunamadı")
+        try:
+            result = enrich_news(n, s)
+        except Exception as exc:
+            raise HTTPException(500, f"Zenginleştirme başarısız: {exc}")
+        return {"news_id": news_id, "enrichment": result}
+
+
+@app.post("/api/news/enrich-all")
+def enrich_all_pending(background: BackgroundTasks, limit: int = Query(30, le=100)) -> dict:
+    """Özeti olmayan haberleri toplu zenginleştir (background)."""
+    from apps.ingestion.enricher import enrich_pending
+
+    def _run() -> None:
+        with session_scope() as s:
+            try:
+                enrich_pending(s, limit=limit)
+            except Exception as exc:
+                log.warning(f"Bulk enrich hata: {exc}")
+
+    background.add_task(_run)
+    return {"status": "started", "limit": limit}
+
+
 @app.post("/api/news/score-all")
 def score_all_pending(background: BackgroundTasks, limit: int = Query(20, le=100)) -> dict:
     """Skorsuz haberleri arka planda puanla. limit ile sınırla — maliyet kontrolü."""

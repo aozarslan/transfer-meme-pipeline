@@ -51,9 +51,15 @@ def generate_scenario(
     *,
     template: ScenarioTemplate | None = None,
     provider_name: str = "openai",
+    quality_threshold: float = 6.5,
+    max_attempts: int = 2,
 ) -> GenerationResult:
-    """Bir haberden senaryo üret, DB'ye kaydet."""
+    """Bir haberden senaryo üret, DB'ye kaydet.
 
+    Args:
+        quality_threshold: 0-10. Üretilen senaryo bu skorun altındaysa yeniden üretilir.
+        max_attempts: Toplam deneme sayısı (1 = sadece bir kez, regen yok).
+    """
     template = template or pick_template(news)
     log.info(f"[bold]Senaryo üretiliyor[/] news={news.id} template={template.value}")
 
@@ -77,28 +83,87 @@ def generate_scenario(
         user_prompt = user_prompt + memory
 
     provider = get_provider(provider_name)
-    response = provider.complete_json(system_prompt, user_prompt)
 
-    try:
-        parsed = json.loads(response.content)
-    except json.JSONDecodeError as exc:
-        log.error(f"[red]LLM JSON parse edilemedi[/]: {exc}\n{response.content[:500]}")
-        raise
+    best_scenario: Scenario | None = None
+    best_score = -1.0
+    best_feedback = ""
 
-    scenario = Scenario(
-        news_id=news.id,
-        template=template,
-        title=parsed.get("title", "(başlıksız)"),
-        duration_seconds=parsed.get("duration_seconds", 25),
-        scenes=parsed.get("scenes", []),
-        raw_prompt=user_prompt,
-        raw_response=response.content,
-        model=response.model,
-        humor_level=settings.humor_level,
-        status=ScenarioStatus.DRAFT,
+    for attempt in range(1, max_attempts + 1):
+        attempt_user = user_prompt
+        if attempt > 1 and best_feedback:
+            attempt_user = (
+                user_prompt
+                + f"\n\n## ÖNCEKİ DENEMENİN KUSURU\n{best_feedback}\n"
+                "Bu sefer daha iyi yap — özellikle bu eleştirilere dikkat et."
+            )
+
+        response = provider.complete_json(system_prompt, attempt_user)
+        try:
+            parsed = json.loads(response.content)
+        except json.JSONDecodeError as exc:
+            log.error(f"[red]LLM JSON parse edilemedi[/] (deneme {attempt}): {exc}")
+            continue
+
+        scenario = Scenario(
+            news_id=news.id,
+            template=template,
+            title=parsed.get("title", "(başlıksız)"),
+            duration_seconds=parsed.get("duration_seconds", 25),
+            scenes=parsed.get("scenes", []),
+            raw_prompt=attempt_user,
+            raw_response=response.content,
+            model=response.model,
+            humor_level=settings.humor_level,
+            status=ScenarioStatus.DRAFT,
+        )
+        session.add(scenario)
+        session.flush()
+
+        # Kalite ölç
+        try:
+            from apps.scenario.quality import score_scenario
+            quality = score_scenario(scenario, provider_name=provider_name)
+            log.info(
+                f"  ⓘ Deneme {attempt} kalite: overall={quality.overall:.1f} "
+                f"(humor={quality.humor:.0f} hook={quality.hook:.0f} "
+                f"punchline={quality.punchline:.0f} div={quality.diversity:.0f})"
+            )
+            log.info(f"    feedback: {quality.feedback}")
+        except Exception as exc:
+            log.warning(f"Quality score hata: {exc}")
+            quality_overall = 5.0
+            quality_feedback = ""
+        else:
+            quality_overall = quality.overall
+            quality_feedback = quality.feedback
+
+        # En iyi sonucu tut
+        if quality_overall > best_score:
+            if best_scenario is not None:
+                # Eskiyi sil (daha kötüymüş)
+                session.delete(best_scenario)
+            best_scenario = scenario
+            best_score = quality_overall
+            best_feedback = quality_feedback
+        else:
+            # Yeni daha kötüyse, yeni olanı sil
+            session.delete(scenario)
+
+        # Yeterince iyi mi?
+        if best_score >= quality_threshold:
+            log.info(f"[green]✓[/] Eşiği geçti (>= {quality_threshold})")
+            break
+
+    if best_scenario is None:
+        raise RuntimeError("Hiçbir denemede valid senaryo üretilemedi")
+
+    log.info(
+        f"[green]✓[/] Senaryo #{best_scenario.id} kaydedildi "
+        f"(kalite={best_score:.1f}): {best_scenario.title}"
     )
-    session.add(scenario)
-    session.flush()
-    log.info(f"[green]✓[/] Senaryo #{scenario.id} kaydedildi: {scenario.title}")
 
-    return GenerationResult(scenario=scenario, cast=cast, raw_response=response.content)
+    return GenerationResult(
+        scenario=best_scenario,
+        cast=cast,
+        raw_response=best_scenario.raw_response or "",
+    )
