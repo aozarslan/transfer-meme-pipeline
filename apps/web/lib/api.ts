@@ -109,6 +109,7 @@ export type ScenarioItem = {
   id: number;
   news_id: number;
   news_title: string;
+  news_tags?: string[];
   title: string;
   template: string;
   duration_seconds: number;

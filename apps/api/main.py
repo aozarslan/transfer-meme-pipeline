@@ -130,6 +130,7 @@ class ScenarioOut(BaseModel):
     id: int
     news_id: int
     news_title: str
+    news_tags: list[str] | None = None
     title: str
     template: str
     duration_seconds: int
@@ -159,6 +160,7 @@ class ScenarioOut(BaseModel):
             id=s.id,
             news_id=s.news_id,
             news_title=s.news.title if s.news else "?",
+            news_tags=s.news.tags if s.news and s.news.tags else None,
             title=s.title,
             template=s.template.value,
             duration_seconds=s.duration_seconds,

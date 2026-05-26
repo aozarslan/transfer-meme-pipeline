@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { RecentsList } from "./RecentsList";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, hint: "g h" },
@@ -93,11 +94,14 @@ export function Sidebar() {
             ?
           </kbd>
         </button>
-        <div className="text-xs text-[var(--color-text-muted)]">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 bg-[var(--color-success)] rounded-full pulse-dot" />
-            v0.1.0 dev
+        <div className="flex items-center justify-between">
+          <div className="text-xs text-[var(--color-text-muted)]">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 bg-[var(--color-success)] rounded-full pulse-dot" />
+              v0.1.0 dev
+            </div>
           </div>
+          <ThemeToggle compact />
         </div>
       </div>
     </aside>
