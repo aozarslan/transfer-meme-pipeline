@@ -267,16 +267,22 @@ subtitle_tr: "İstanbul mu? Belki başka hayatta."
 → Bu senaryoda: 5 farklı mekân, 7 farklı aksiyon, 3 farklı dil, twist son.
 
 # UZUNLUK — HİKAYE FARKLI
-- 30-60 saniye toplam. 6-10 sahne. Her sahne 3-6 saniye.
-- duration_seconds: 30-60 arası.
+- 45-75 saniye toplam. **MİNİMUM 8 SAHNE, ideal 8-10**. Her sahne 4-6 saniye.
+- duration_seconds: 45-75 arası.
+- ZORUNLU: En az 5 FARKLI mekân kullan (ofis, telefon, restoran/ev gibi
+  iç mekânlardan çık → havaalanı, uçak, banka gibi DRAMATİK MEKÂNLAR koy).
+- ZORUNLU: Hikaye finalde HAREKET içersin — karakter bir yere gidiyor,
+  uçağa biniyor, para alıyor — durup konuşmuyor.
 
 # ÖZEL ÖZ-DENETİM (HIKAYE şablonu için)
-- [ ] En az 4 FARKLI mekân var mı?
-- [ ] Yabancı karakter varsa kendi dilinde mi konuşuyor?
-- [ ] 3 perde yapısı (kurulum-yükseliş-twist) var mı?
+- [ ] **EN AZ 8 sahne** var mı?
+- [ ] **EN AZ 5 farklı mekân** var mı?
+- [ ] havaalanı VEYA uçak sahnesi var mı (büyük transferlerde olur)?
+- [ ] Yabancı karakter varsa kendi dilinde mi konuşuyor (subtitle_tr dolu)?
+- [ ] 3 perde yapısı (kurulum 2-3 sahne → yükseliş 2-3 → twist+çözüm 3-4)?
 - [ ] Her sahnede action+location dolu mu?
-- [ ] Son sahne PUNCHLINE TWIST mi?
-- [ ] Aksiyon var mı, yoksa hepsi konuşan kafa mı?
+- [ ] Son sahne PUNCHLINE TWIST mi (sözle değil, hareketle bitsin idealde)?
+- [ ] En az 3 sahnede aksiyon (yürüyor/telefonda/valiz/uçağa biniyor) var mı?
 """,
 }
 
