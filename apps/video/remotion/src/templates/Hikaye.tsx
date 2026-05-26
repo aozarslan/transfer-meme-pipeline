@@ -18,6 +18,8 @@ import { ActionLayer, useActionTransform } from "../components/ActionLayer";
 import { HookBanner } from "../components/HookBanner";
 import { AutoSceneSfx } from "../components/SoundFx";
 import { SceneTransition, type TransitionType } from "../components/SceneTransition";
+import { SplitTelephone } from "../components/SplitTelephone";
+import { ParallaxForeground } from "../components/ParallaxForeground";
 
 /** Sahnedeki karakterin hangi yönden gireceği — alternatif değişir (variation) */
 function pickSlideIn(scene: Scene): "left" | "right" | "none" {
@@ -80,14 +82,27 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
         const isLast = idx === props.scenes.length - 1;
         // Sahne tipine göre geçiş efekti seç
         const transitionType = pickTransition(scene, idx);
+        // Telefon sahnesi mi? Önceki sahnedeki karakteri al (split-screen için)
+        const isPhone = scene.location === "telefon";
+        const prevScene = idx > 0 ? props.scenes[idx - 1] : undefined;
 
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
+            {isPhone && prevScene && prevScene.character !== scene.character ? (
+              <SplitTelephone
+                speakerScene={scene}
+                listenerImageUrl={prevScene.character_image_url}
+                listenerName={prevScene.character}
+                durationFrames={dur}
+                accent={accent}
+              />
+            ) : null}
             <HikayeScene
               scene={scene}
               accent={accent}
               durationFrames={dur}
               isLast={isLast}
+              isPhoneOverlay={isPhone && !!prevScene && prevScene.character !== scene.character}
             />
             <SceneAudio scene={scene} />
             <AutoSceneSfx scene={scene} />
@@ -120,7 +135,8 @@ const HikayeScene: React.FC<{
   accent: string;
   durationFrames: number;
   isLast: boolean;
-}> = ({ scene, accent, durationFrames, isLast }) => {
+  isPhoneOverlay?: boolean;
+}> = ({ scene, accent, durationFrames, isLast, isPhoneOverlay }) => {
   const frame = useCurrentFrame();
   const transform = useActionTransform(scene.action);
   const opacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
@@ -156,15 +172,32 @@ const HikayeScene: React.FC<{
         transformOrigin: "center 50%",
       }}
     >
-      {/* Lokasyon arka planı */}
-      <LocationBackground location={scene.location} accentColor={accent} />
+      {/* Lokasyon arka planı — telefon overlay'inde gizlenir */}
+      {!isPhoneOverlay && <LocationBackground location={scene.location} accentColor={accent} />}
 
-      {/* Karakter — action transform ile */}
-      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", zIndex: 5 }}>
+      {/* 2.5D parallax ön planı (yakın objeler, kamera shake'le daha hızlı kayar) */}
+      {!isPhoneOverlay && (
+        <ParallaxForeground
+          location={scene.location}
+          cameraX={cameraPanX + cameraShakeX}
+          progress={camProgress}
+        />
+      )}
+
+      {/* Karakter — action transform ile.
+          Telefon overlay'inde ALT YARI'da, küçük boyutta görünür */}
+      <AbsoluteFill
+        style={{
+          justifyContent: isPhoneOverlay ? "flex-end" : "center",
+          alignItems: "center",
+          zIndex: 5,
+          paddingBottom: isPhoneOverlay ? "8%" : 0,
+        }}
+      >
         <div
           style={{
-            width: "70%",
-            height: "55%",
+            width: isPhoneOverlay ? "55%" : "70%",
+            height: isPhoneOverlay ? "42%" : "55%",
             position: "relative",
             transform,
             transition: "transform 80ms ease-out",
