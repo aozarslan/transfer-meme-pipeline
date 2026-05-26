@@ -35,10 +35,19 @@ export const SfxCrowd: React.FC<{ atFrame?: number; volume?: number; durationFra
 );
 
 /**
- * Sahne için "otomatik" SFX — emotion + gesture'a göre uygun ses.
- *  - Her sahnenin başında whoosh (entry)
- *  - emotion=hararetli veya gesture=raise-fist/laugh → boom
- *  - emotion=şaşkın → ding
+ * Sahne için "otomatik" SFX — emotion + location + action bazlı kompozisyon.
+ *
+ * D2: Sahne-spesifik SFX library
+ *   - Her sahnenin başında whoosh (entry)
+ *   - location=banka → 3x ding hızlı (cha-ching)
+ *   - location=havaalani → whoosh + boom (kalkış)
+ *   - location=ucak → uzun whoosh (motor uğultusu)
+ *   - location=stadyum → crowd cheer döngü
+ *   - action=masa_yumrukluyor → boom anında
+ *   - action=para_sayiyor → 4x ding sıralı (para sayım)
+ *   - action=valiz_cekiyor → whoosh (tekerlek)
+ *   - emotion=hararetli/sinirli → boom
+ *   - emotion=şaşkın → ding
  */
 export const AutoSceneSfx: React.FC<{ scene: Scene }> = ({ scene }) => {
   const dramatic =
@@ -48,11 +57,90 @@ export const AutoSceneSfx: React.FC<{ scene: Scene }> = ({ scene }) => {
     scene.gesture === "laugh";
   const surprise = scene.emotion === "şaşkın" || scene.gesture === "facepalm";
 
+  // Location bazlı SFX
+  const loc = scene.location;
+  const action = scene.action;
+  const visualNote = (scene.visual_note || "").toLowerCase();
+
+  // Visual note → patlama/yıkım sesleri
+  const noteShatter = /telefon.*parçalan|kırıl|shatter|patla/i.test(visualNote);
+  const noteMoney = /para.*fışkır|para.*yağmur|para.*saçıl/i.test(visualNote);
+  const noteTear = /belge.*yırt|kağıt.*yırt/i.test(visualNote);
+
   return (
     <>
+      {/* Sahne girişi whoosh */}
       <SfxWhoosh atFrame={0} volume={0.45} />
+
+      {/* Dramatic emotion → boom */}
       {dramatic && <SfxBoom atFrame={4} volume={0.55} />}
       {surprise && <SfxDing atFrame={2} volume={0.4} />}
+
+      {/* Banka cha-ching — 3x ding hızlı */}
+      {loc === "banka" && (
+        <>
+          <SfxDing atFrame={8} volume={0.55} />
+          <SfxDing atFrame={14} volume={0.5} />
+          <SfxDing atFrame={20} volume={0.45} />
+        </>
+      )}
+
+      {/* Para sayıyor — 4x ding (cash counting) */}
+      {action === "para_sayiyor" && (
+        <>
+          <SfxDing atFrame={6} volume={0.4} />
+          <SfxDing atFrame={12} volume={0.4} />
+          <SfxDing atFrame={18} volume={0.4} />
+          <SfxDing atFrame={24} volume={0.45} />
+        </>
+      )}
+
+      {/* Havaalanı → whoosh + boom (kalkış) */}
+      {loc === "havaalani" && (
+        <>
+          <SfxWhoosh atFrame={10} volume={0.5} />
+          <SfxBoom atFrame={30} volume={0.45} />
+        </>
+      )}
+
+      {/* Uçak → motor uğultusu (extended whoosh) */}
+      {loc === "ucak" && (
+        <SfxWhoosh atFrame={5} volume={0.35} />
+      )}
+
+      {/* Stadyum → crowd cheer */}
+      {loc === "stadyum" && (
+        <SfxCrowd atFrame={0} volume={0.18} durationFrames={120} />
+      )}
+
+      {/* Masa yumrukluyor → boom */}
+      {action === "masa_yumrukluyor" && (
+        <SfxBoom atFrame={10} volume={0.7} />
+      )}
+
+      {/* Valiz çekiyor → whoosh (tekerlek) */}
+      {action === "valiz_cekiyor" && (
+        <SfxWhoosh atFrame={5} volume={0.4} />
+      )}
+
+      {/* Uçağa biniyor → boom + whoosh (kalkış) */}
+      {action === "ucaga_biniyor" && (
+        <>
+          <SfxWhoosh atFrame={8} volume={0.5} />
+          <SfxBoom atFrame={20} volume={0.55} />
+        </>
+      )}
+
+      {/* Visual gag → SFX eşleştirme */}
+      {noteShatter && <SfxBoom atFrame={2} volume={0.7} />}
+      {noteMoney && (
+        <>
+          <SfxDing atFrame={3} volume={0.5} />
+          <SfxDing atFrame={9} volume={0.45} />
+          <SfxDing atFrame={15} volume={0.4} />
+        </>
+      )}
+      {noteTear && <SfxWhoosh atFrame={3} volume={0.5} />}
     </>
   );
 };

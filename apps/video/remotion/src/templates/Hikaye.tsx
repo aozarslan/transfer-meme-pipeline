@@ -23,6 +23,8 @@ import { ParallaxForeground } from "../components/ParallaxForeground";
 import { getPosePreset, poseTransform } from "../lib/posePresets";
 import { VisualGagVFX } from "../components/VisualGagVFX";
 import { EmotionMicroFX } from "../components/EmotionMicroFX";
+import { GroupListeners } from "../components/GroupListeners";
+import { ReactionFlash } from "../components/ReactionFlash";
 
 /** Sahnedeki karakterin hangi yönden gireceği — alternatif değişir (variation) */
 function pickSlideIn(scene: Scene): "left" | "right" | "none" {
@@ -88,6 +90,21 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
         // Telefon sahnesi mi? Önceki sahnedeki karakteri al (split-screen için)
         const isPhone = scene.location === "telefon";
         const prevScene = idx > 0 ? props.scenes[idx - 1] : undefined;
+        // Group chat: climax/build + ofis/restoran/banka → önceki 2 sahnenin karakterlerini dinleyici yap
+        const isGroupable =
+          (scene.scene_type === "climax" || scene.scene_type === "build") &&
+          (scene.location === "ofis" || scene.location === "restoran" || scene.location === "banka");
+        const groupListeners: { url: string; name: string }[] = [];
+        if (isGroupable) {
+          const seen = new Set<string>([scene.character]);
+          for (let i = idx - 1; i >= 0 && groupListeners.length < 2; i--) {
+            const s = props.scenes[i];
+            if (!seen.has(s.character) && s.character_image_url) {
+              groupListeners.push({ url: s.character_image_url, name: s.character });
+              seen.add(s.character);
+            }
+          }
+        }
 
         return (
           <Sequence key={scene.scene_id} from={from} durationInFrames={dur}>
@@ -106,6 +123,7 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
               durationFrames={dur}
               isLast={isLast}
               isPhoneOverlay={isPhone && !!prevScene && prevScene.character !== scene.character}
+              groupListeners={groupListeners}
             />
             <SceneAudio scene={scene} />
             <AutoSceneSfx scene={scene} />
@@ -139,7 +157,8 @@ const HikayeScene: React.FC<{
   durationFrames: number;
   isLast: boolean;
   isPhoneOverlay?: boolean;
-}> = ({ scene, accent, durationFrames, isLast, isPhoneOverlay }) => {
+  groupListeners?: { url: string; name: string }[];
+}> = ({ scene, accent, durationFrames, isLast, isPhoneOverlay, groupListeners = [] }) => {
   const frame = useCurrentFrame();
   const transform = useActionTransform(scene.action);
   const opacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
@@ -212,6 +231,25 @@ const HikayeScene: React.FC<{
 
       {/* Emotion mikro VFX (ter, kalp, yıldız, alev) */}
       <EmotionMicroFX emotion={scene.emotion} gesture={scene.gesture} />
+
+      {/* Group listeners — toplantı sahnelerinde 2 dinleyici */}
+      {groupListeners.length > 0 && !isPhoneOverlay && (
+        <GroupListeners
+          listenerImageUrls={groupListeners.map((g) => g.url)}
+          listenerNames={groupListeners.map((g) => g.name)}
+        />
+      )}
+
+      {/* Reaction flash — twist/shocked/şaşkın anında comic burst */}
+      {scene.scene_type === "twist" && (
+        <ReactionFlash triggerFrame={Math.floor(durationFrames * 0.55)} variant="twist" />
+      )}
+      {scene.emotion === "şaşkın" && scene.scene_type !== "twist" && (
+        <ReactionFlash triggerFrame={Math.floor(durationFrames * 0.3)} variant="surprise" />
+      )}
+      {scene.gesture === "shocked" && (
+        <ReactionFlash triggerFrame={5} variant="shock" />
+      )}
 
       {/* Karakter — pose preset + action transform.
           Telefon overlay'inde ALT YARI'da, küçük boyutta görünür */}
