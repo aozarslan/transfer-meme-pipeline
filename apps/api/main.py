@@ -228,6 +228,8 @@ class CharacterOut(BaseModel):
     has_image: bool = False
     image_url: str | None = None
     mouth_box: dict | None = None
+    is_active: bool = True
+    era: str | None = None
 
 
 class MouthBox(BaseModel):
@@ -280,6 +282,170 @@ def stats() -> dict:
             "characters": characters_count,
             "sources": sources_count,
         }
+
+
+# ============ Dashboard analytics ============
+
+@app.get("/api/analytics/news-inflow")
+def analytics_news_inflow(hours: int = Query(48, ge=1, le=168)) -> dict:
+    """Saatlik haber inflow — bar chart için.
+
+    Son N saatte saat başına kaç haber geldi.
+    """
+    cutoff = datetime.utcnow() - timedelta(hours=hours)
+    with session_scope() as s:
+        rows = s.scalars(
+            select(News.fetched_at).where(News.fetched_at >= cutoff)
+        ).all()
+
+        # Saat başına bucket
+        buckets: dict[str, int] = {}
+        for ts in rows:
+            bucket_key = ts.replace(minute=0, second=0, microsecond=0).isoformat()
+            buckets[bucket_key] = buckets.get(bucket_key, 0) + 1
+
+        # Boş saatleri 0 ile doldur
+        current = datetime.utcnow().replace(minute=0, second=0, microsecond=0)
+        series = []
+        for i in range(hours, -1, -1):
+            ts = current - timedelta(hours=i)
+            series.append({
+                "hour": ts.isoformat(),
+                "count": buckets.get(ts.isoformat(), 0),
+            })
+        return {"hours": hours, "series": series}
+
+
+@app.get("/api/analytics/club-distribution")
+def analytics_club_distribution(days: int = Query(30, ge=1, le=365)) -> dict:
+    """Kulüp bazlı haber dağılımı — pie chart için.
+
+    Son N günde her kulüp hakkında kaç haber var.
+    """
+    cutoff = datetime.utcnow() - timedelta(days=days)
+    from shared.db.models import Club
+
+    with session_scope() as s:
+        clubs = s.scalars(select(Club)).all()
+        news_rows = s.scalars(
+            select(News).where(News.fetched_at >= cutoff)
+        ).all()
+
+        result = []
+        for club in clubs:
+            aliases = [club.name] + (club.aliases or [])
+            count = 0
+            for n in news_rows:
+                text = (n.title or "").lower() + " " + (n.content or "")[:300].lower()
+                if any(a.lower() in text for a in aliases):
+                    count += 1
+            result.append({
+                "club": club.name,
+                "color": club.color_primary or "#94a3b8",
+                "count": count,
+            })
+
+        result.sort(key=lambda x: x["count"], reverse=True)
+
+        # Diğer kulüpler ve özel kategori
+        total_matched = sum(r["count"] for r in result)
+        total_news = len(news_rows)
+        if total_news > total_matched:
+            result.append({
+                "club": "Diğer",
+                "color": "#475569",
+                "count": total_news - total_matched,
+            })
+
+        return {"days": days, "total_news": total_news, "buckets": result}
+
+
+@app.get("/api/analytics/character-usage")
+def analytics_character_usage(limit: int = Query(15, le=50)) -> dict:
+    """Her karakterin kaç senaryoda yer aldığı — top N."""
+    counts: dict[str, int] = {}
+    with session_scope() as s:
+        scenarios = s.scalars(select(Scenario)).all()
+        for sc in scenarios:
+            seen = set()
+            for scene in sc.scenes or []:
+                name = scene.get("character")
+                if name:
+                    seen.add(name)
+            for name in seen:
+                counts[name] = counts.get(name, 0) + 1
+
+        from shared.db.models import Character
+        characters = s.scalars(select(Character)).all()
+        char_meta = {c.name: {"id": c.id, "is_active": getattr(c, "is_active", True), "era": getattr(c, "era", None)} for c in characters}
+
+        rows = [
+            {
+                "name": name,
+                "count": cnt,
+                "id": char_meta.get(name, {}).get("id"),
+                "is_active": char_meta.get(name, {}).get("is_active", True),
+                "era": char_meta.get(name, {}).get("era"),
+            }
+            for name, cnt in counts.items()
+        ]
+        rows.sort(key=lambda x: x["count"], reverse=True)
+        return {"total_scenarios": len(scenarios), "characters": rows[:limit]}
+
+
+@app.get("/api/analytics/scenario-templates")
+def analytics_scenario_templates() -> dict:
+    """Senaryo şablon dağılımı."""
+    counts: dict[str, int] = {}
+    with session_scope() as s:
+        rows = s.scalars(select(Scenario.template)).all()
+        for t in rows:
+            key = t.value if hasattr(t, "value") else str(t)
+            counts[key] = counts.get(key, 0) + 1
+    return {"buckets": [{"template": k, "count": v} for k, v in sorted(counts.items(), key=lambda kv: -kv[1])]}
+
+
+@app.get("/api/analytics/summary")
+def analytics_summary() -> dict:
+    """Dashboard için özet kart verisi: son 24sa istatistik."""
+    cutoff_24 = datetime.utcnow() - timedelta(hours=24)
+    cutoff_7d = datetime.utcnow() - timedelta(days=7)
+    with session_scope() as s:
+        news_24 = s.scalar(
+            select(func.count(News.id)).where(News.fetched_at >= cutoff_24)
+        ) or 0
+        news_7d = s.scalar(
+            select(func.count(News.id)).where(News.fetched_at >= cutoff_7d)
+        ) or 0
+        scenarios_24 = s.scalar(
+            select(func.count(Scenario.id)).where(Scenario.created_at >= cutoff_24)
+        ) or 0
+        scenarios_7d = s.scalar(
+            select(func.count(Scenario.id)).where(Scenario.created_at >= cutoff_7d)
+        ) or 0
+        scored_24 = s.scalar(
+            select(func.count(News.id))
+            .where(News.fetched_at >= cutoff_24)
+            .where(News.viral_score.isnot(None))
+        ) or 0
+        avg_score = s.scalar(
+            select(func.avg(News.viral_score))
+            .where(News.viral_score.isnot(None))
+        ) or 0
+        from shared.db.models import Character
+        active_chars = s.scalar(
+            select(func.count(Character.id)).where(Character.is_active.is_(True))
+        ) or 0
+
+    return {
+        "news_24h": news_24,
+        "news_7d": news_7d,
+        "scenarios_24h": scenarios_24,
+        "scenarios_7d": scenarios_7d,
+        "scored_24h": scored_24,
+        "avg_viral_score": round(float(avg_score), 1),
+        "active_characters": active_chars,
+    }
 
 
 # ============ News ============
@@ -1213,6 +1379,8 @@ def _character_to_out(c: Character) -> CharacterOut:
         has_image=bool(c.image_url) and (DATA_DIR / c.image_url).exists() if c.image_url else False,
         image_url=f"/api/characters/{c.id}/image" if c.image_url else None,
         mouth_box=c.mouth_box,
+        is_active=getattr(c, "is_active", True),
+        era=getattr(c, "era", None),
     )
 
 
@@ -1377,6 +1545,72 @@ def detect_mouth_all(background: BackgroundTasks) -> dict:
 
     background.add_task(_run)
     return {"status": "started", "count": len(ids)}
+
+
+@app.get("/api/characters/{character_id}/voice-preview")
+def character_voice_preview(character_id: int) -> FileResponse:
+    """Karakterin sesini önizle — sabit test cümlesi TTS'i.
+
+    Bu sayede karakter eklenirken hangi seste konuştuğunu duy.
+    """
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter yok")
+        sample = (
+            f"Merhaba, ben {c.name}. "
+            f"{(c.catchphrases or [None])[0] or 'Türkiye futbolu çok ilginç.'}"
+        )
+
+    try:
+        from apps.tts import synthesize
+        tts = synthesize(sample, c.name)
+        return FileResponse(tts.output_path, media_type="audio/mpeg")
+    except Exception as exc:
+        raise HTTPException(500, f"Voice preview hata: {exc}")
+
+
+@app.get("/api/characters/{character_id}/scene-history")
+def character_scene_history(character_id: int, limit: int = Query(20, le=100)) -> dict:
+    """Karakterin geçtiği senaryolar — kronolojik sıra (en yeni önce)."""
+    with session_scope() as s:
+        c = s.get(Character, character_id)
+        if not c:
+            raise HTTPException(404, "Karakter yok")
+
+        scenarios = s.scalars(
+            select(Scenario).order_by(desc(Scenario.created_at))
+        ).all()
+
+        history = []
+        for sc in scenarios:
+            scenes_with_char = [
+                {
+                    "scene_id": scn.get("scene_id"),
+                    "dialog": scn.get("dialog"),
+                    "location": scn.get("location"),
+                    "emotion": scn.get("emotion"),
+                }
+                for scn in (sc.scenes or [])
+                if scn.get("character") == c.name
+            ]
+            if scenes_with_char:
+                history.append({
+                    "scenario_id": sc.id,
+                    "title": sc.title,
+                    "template": sc.template.value,
+                    "status": sc.status.value,
+                    "created_at": sc.created_at.isoformat() if sc.created_at else None,
+                    "scenes": scenes_with_char,
+                })
+            if len(history) >= limit:
+                break
+
+        return {
+            "character": c.name,
+            "total_appearances": len(history),
+            "scenarios": history,
+        }
 
 
 @app.post("/api/characters/{character_id}/detect-mouth")

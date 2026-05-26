@@ -16,6 +16,7 @@ import Link from "next/link";
 import { api, type Stats } from "@/lib/api";
 import { StatCard } from "@/components/StatCard";
 import { useToast } from "@/components/Toast";
+import { DashboardCharts } from "@/components/DashboardCharts";
 
 type Activity = { type: string; timestamp: string; title: string; extra: string; link: string; icon: string };
 type AutoStatus = { running: boolean; stage: string | null; ingested: number; scored: number; generated: number; errors: string[] };
@@ -251,6 +252,9 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+
+          {/* Analytics charts */}
+          <DashboardCharts />
         </>
       ) : null}
     </div>

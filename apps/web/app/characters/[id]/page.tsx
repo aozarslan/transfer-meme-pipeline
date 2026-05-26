@@ -2,8 +2,13 @@
 
 import { useEffect, useRef, useState, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, Upload, Trash2, Save, MousePointer2, Image as ImageIcon, Check, Sparkles } from "lucide-react";
+import {
+  ArrowLeft, Upload, Trash2, Save, MousePointer2, Image as ImageIcon,
+  Check, Sparkles, Play, Volume2, Film, Clock,
+} from "lucide-react";
 import { api, type Character, type MouthBox } from "@/lib/api";
+
+type SceneHistory = Awaited<ReturnType<typeof api.characters.sceneHistory>>;
 
 const DEFAULT_MOUTH: MouthBox = { x: 0.42, y: 0.55, w: 0.16, h: 0.10 };
 
@@ -111,7 +116,22 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
       </Link>
 
       <header className="mb-6">
-        <h1 className="text-3xl font-bold mb-1">{character.name}</h1>
+        <div className="flex items-center gap-3 flex-wrap mb-1">
+          <h1 className="text-3xl font-bold">{character.name}</h1>
+          {/* Era badge */}
+          {character.era && (
+            <span className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase tracking-wider ${
+              character.era === "guncel"
+                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                : character.era === "efsane"
+                ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                : "bg-slate-500/20 text-slate-400 border border-slate-500/30"
+            }`}>
+              {character.era === "guncel" ? "⭐ Aktif" : character.era === "efsane" ? "🏛 Efsane" : "❌ Eski"}
+            </span>
+          )}
+          <VoicePreviewButton characterId={charId} />
+        </div>
         <p className="text-sm text-[var(--color-text-muted)]">
           {character.club || "Bağımsız"} • {character.role || "rol belirtilmemiş"}
         </p>
@@ -244,6 +264,9 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
           <PersonalityEditor character={character} onUpdate={(c) => setCharacter(c)} />
         </div>
       </div>
+
+      {/* Senaryo geçmişi — karakterin yer aldığı sahneler */}
+      <CharacterSceneHistory characterId={charId} />
     </div>
   );
 }
@@ -400,6 +423,106 @@ function PersonalityEditor({
 
 function charIdFromCharacter(c: Character): number {
   return c.id;
+}
+
+// --- Voice preview button (header'da) ---
+function VoicePreviewButton({ characterId }: { characterId: number }) {
+  const [playing, setPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const play = () => {
+    if (playing && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      setPlaying(false);
+      return;
+    }
+    const audio = new Audio(api.characters.voicePreviewUrl(characterId));
+    audioRef.current = audio;
+    audio.onended = () => setPlaying(false);
+    audio.onerror = () => { setPlaying(false); alert("Ses yüklenemedi"); };
+    setPlaying(true);
+    audio.play().catch(() => setPlaying(false));
+  };
+
+  return (
+    <button
+      onClick={play}
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 text-xs font-semibold"
+      title="Karakterin sesini dinle"
+    >
+      {playing ? <Volume2 className="w-3.5 h-3.5 spin" /> : <Play className="w-3.5 h-3.5" />}
+      Sesi dinle
+    </button>
+  );
+}
+
+// --- Scene history (karakter senaryolarda) ---
+function CharacterSceneHistory({ characterId }: { characterId: number }) {
+  const [data, setData] = useState<SceneHistory | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setData(await api.characters.sceneHistory(characterId, 15));
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [characterId]);
+
+  if (loading) {
+    return <div className="h-40 rounded-xl bg-[var(--color-surface)] animate-pulse" />;
+  }
+  if (!data || data.scenarios.length === 0) {
+    return (
+      <div className="p-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-sm text-[var(--color-text-muted)] text-center">
+        Bu karakter henüz hiç senaryoda yer almamış.
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-8">
+      <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--color-text-muted)] mb-3 flex items-center gap-2">
+        <Film className="w-4 h-4" /> Senaryo Geçmişi ({data.total_appearances})
+      </h2>
+      <div className="space-y-3">
+        {data.scenarios.map((s) => (
+          <Link
+            key={s.scenario_id}
+            href={`/scenarios/${s.scenario_id}`}
+            className="block p-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-accent)] transition-colors"
+          >
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
+              <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-[var(--color-surface-2)] text-[var(--color-accent)]">
+                {s.template}
+              </span>
+              <span className="text-xs text-[var(--color-text-muted)]">
+                <Clock className="w-3 h-3 inline mr-1" />
+                {s.created_at ? new Date(s.created_at).toLocaleDateString("tr-TR", { day: "2-digit", month: "short" }) : "—"}
+              </span>
+              <span className="text-xs ml-auto text-[var(--color-text-muted)]">{s.status}</span>
+            </div>
+            <h3 className="text-sm font-bold mb-2">{s.title}</h3>
+            <div className="space-y-1">
+              {s.scenes.slice(0, 2).map((sc) => (
+                <div key={sc.scene_id} className="text-xs italic text-[var(--color-text-muted)] pl-3 border-l-2 border-[var(--color-accent)]/40">
+                  "{sc.dialog.slice(0, 110)}{sc.dialog.length > 110 ? "..." : ""}"
+                </div>
+              ))}
+              {s.scenes.length > 2 && (
+                <div className="text-[10px] text-[var(--color-text-muted)]">
+                  +{s.scenes.length - 2} sahne daha
+                </div>
+              )}
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 // --- Image + Mouth Box Overlay ---

@@ -151,6 +151,8 @@ export type Character = {
   has_image?: boolean;
   image_url?: string;
   mouth_box?: MouthBox;
+  is_active?: boolean;
+  era?: "guncel" | "efsane" | "eski" | null;
 };
 
 export const api = {
@@ -231,6 +233,31 @@ export const api = {
 
   trends: (windowHours = 48) =>
     request<TrendsResponse>(`/trends?window_hours=${windowHours}`),
+
+  analytics: {
+    summary: () => request<{
+      news_24h: number; news_7d: number;
+      scenarios_24h: number; scenarios_7d: number;
+      scored_24h: number; avg_viral_score: number;
+      active_characters: number;
+    }>(`/analytics/summary`),
+    newsInflow: (hours = 48) =>
+      request<{ hours: number; series: Array<{ hour: string; count: number }> }>(
+        `/analytics/news-inflow?hours=${hours}`
+      ),
+    clubDistribution: (days = 30) =>
+      request<{
+        days: number; total_news: number;
+        buckets: Array<{ club: string; color: string; count: number }>;
+      }>(`/analytics/club-distribution?days=${days}`),
+    characterUsage: (limit = 15) =>
+      request<{
+        total_scenarios: number;
+        characters: Array<{ name: string; count: number; id: number | null; is_active: boolean; era: string | null }>;
+      }>(`/analytics/character-usage?limit=${limit}`),
+    scenarioTemplates: () =>
+      request<{ buckets: Array<{ template: string; count: number }> }>(`/analytics/scenario-templates`),
+  },
 
   health: () => request<{
     overall: "ok" | "warning" | "error";
@@ -366,5 +393,24 @@ export const api = {
     deleteImage: (id: number) =>
       request<Character>(`/characters/${id}/image`, { method: "DELETE" }),
     imageUrl: (id: number) => `/api/characters/${id}/image`,
+    voicePreviewUrl: (id: number) => `/api/characters/${id}/voice-preview`,
+    sceneHistory: (id: number, limit = 20) =>
+      request<{
+        character: string;
+        total_appearances: number;
+        scenarios: Array<{
+          scenario_id: number;
+          title: string;
+          template: string;
+          status: string;
+          created_at: string | null;
+          scenes: Array<{
+            scene_id: number;
+            dialog: string;
+            location: string | null;
+            emotion: string | null;
+          }>;
+        }>;
+      }>(`/characters/${id}/scene-history?limit=${limit}`),
   },
 };
