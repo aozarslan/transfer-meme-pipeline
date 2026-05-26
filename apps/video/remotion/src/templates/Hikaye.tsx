@@ -20,6 +20,7 @@ import { AutoSceneSfx } from "../components/SoundFx";
 import { SceneTransition, type TransitionType } from "../components/SceneTransition";
 import { SplitTelephone } from "../components/SplitTelephone";
 import { ParallaxForeground } from "../components/ParallaxForeground";
+import { getPosePreset, poseTransform } from "../lib/posePresets";
 
 /** Sahnedeki karakterin hangi yönden gireceği — alternatif değişir (variation) */
 function pickSlideIn(scene: Scene): "left" | "right" | "none" {
@@ -204,7 +205,7 @@ const HikayeScene: React.FC<{
         />
       )}
 
-      {/* Karakter — action transform ile.
+      {/* Karakter — pose preset + action transform.
           Telefon overlay'inde ALT YARI'da, küçük boyutta görünür */}
       <AbsoluteFill
         style={{
@@ -214,23 +215,36 @@ const HikayeScene: React.FC<{
           paddingBottom: isPhoneOverlay ? "8%" : 0,
         }}
       >
-        <div
-          style={{
-            width: isPhoneOverlay ? "55%" : "70%",
-            height: isPhoneOverlay ? "42%" : "55%",
-            position: "relative",
-            transform,
-            transition: "transform 80ms ease-out",
-          }}
-        >
-          <CharacterDisplay
-            scene={scene}
-            active
-            slideIn={pickSlideIn(scene)}
-            durationFrames={durationFrames}
-            glowColor={accent}
-          />
-        </div>
+        {(() => {
+          const pose = getPosePreset({
+            emotion: scene.emotion,
+            action: scene.action,
+            gesture: scene.gesture,
+            location: scene.location || undefined,
+          });
+          const combinedTransform = `${transform} ${poseTransform(pose)}`.trim();
+          return (
+            <div
+              style={{
+                width: isPhoneOverlay ? "55%" : "70%",
+                height: isPhoneOverlay ? "42%" : "55%",
+                position: "relative",
+                transform: combinedTransform,
+                transformOrigin: pose.transformOrigin || "center center",
+                transition: "transform 80ms ease-out",
+                filter: pose.filter,
+              }}
+            >
+              <CharacterDisplay
+                scene={scene}
+                active
+                slideIn={pickSlideIn(scene)}
+                durationFrames={durationFrames}
+                glowColor={accent}
+              />
+            </div>
+          );
+        })()}
       </AbsoluteFill>
 
       {/* Prop overlay */}

@@ -241,6 +241,18 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           }}
         />
 
+        {/* Live2D: Layered head overlay — bağımsız head sway (Character Animator tarzı) */}
+        {faceParts?.head_bbox && (
+          <HeadLayer
+            imageUrl={imageUrl}
+            headBbox={faceParts.head_bbox}
+            frame={frame}
+            talking={talking}
+            amplitude={currentAmp}
+            emotion={emotion}
+          />
+        )}
+
         {/* Live2D: Eye blink + brow raise (face_parts varsa) */}
         {faceParts && (
           <FaceAnimationLayer
@@ -342,6 +354,68 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           ✊
         </div>
       )}
+    </div>
+  );
+};
+
+
+// =============================================================================
+// HeadLayer — bağımsız head sway (talking head animator stili)
+// Body container daha sakin durur, head daha agresif sallanır.
+// =============================================================================
+
+interface HeadLayerProps {
+  imageUrl: string;
+  headBbox: BBox;
+  frame: number;
+  talking?: boolean;
+  amplitude: number;
+  emotion?: string;
+}
+
+const HeadLayer: React.FC<HeadLayerProps> = ({
+  imageUrl, headBbox, frame, talking, amplitude, emotion,
+}) => {
+  // Konuşma sırasında daha hızlı bob, sessizken subtle
+  const speakingBob = talking
+    ? Math.sin(frame * 0.45) * 5 + amplitude * 8
+    : Math.sin(frame * 0.06) * 2;
+  // Emotion-driven tilt
+  const headTilt = (() => {
+    if (emotion === "alaycı") return Math.sin(frame * 0.15) * 4 - 2;
+    if (emotion === "şaşkın") return Math.sin(frame * 0.2) * 2;
+    if (emotion === "hararetli") return Math.sin(frame * 0.3) * 3;
+    return Math.sin(frame * 0.08) * 1.5;  // subtle idle
+  })();
+
+  // Head bbox alanını izole edip clip et + daha agresif anim
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: `${headBbox.x * 100}%`,
+        top: `${headBbox.y * 100}%`,
+        width: `${headBbox.w * 100}%`,
+        height: `${headBbox.h * 100}%`,
+        overflow: "hidden",
+        pointerEvents: "none",
+        transform: `translate(${0}px, ${speakingBob}px) rotate(${headTilt}deg)`,
+        transformOrigin: "center 90%",
+        zIndex: 3,
+      }}
+    >
+      {/* Aynı görseli head_bbox'ın içine sığacak şekilde scale + offset ile yerleştir */}
+      <Img
+        src={staticFile(imageUrl)}
+        style={{
+          position: "absolute",
+          width: `${100 / headBbox.w}%`,
+          height: `${100 / headBbox.h}%`,
+          left: `-${headBbox.x * (100 / headBbox.w)}%`,
+          top: `-${headBbox.y * (100 / headBbox.h)}%`,
+          objectFit: "cover",
+        }}
+      />
     </div>
   );
 };
