@@ -23,6 +23,7 @@ from apps.tts import estimate_word_boundaries, synthesize
 from shared.config import DATA_DIR
 from shared.db.models import Character, Scenario, ScenarioTemplate
 from shared.utils.logging import get_logger
+from shared.utils.run_log import log_run, run_log_block
 
 log = get_logger(__name__)
 
@@ -349,36 +350,42 @@ def render_scenario(scenario: Scenario, session: Session, *, output_name: str | 
             f"Şablon henüz Remotion'da implement değil: {scenario.template.value}"
         )
 
-    composition_id = COMPOSITION_IDS[scenario.template]
-    props = build_props(scenario, session, REMOTION_DIR)
+    scenario_id = scenario.id  # session detach durumunda kullanmak için kaydet
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    output_filename = output_name or f"scenario_{scenario.id}_{composition_id}.mp4"
-    output_path = OUTPUT_DIR / output_filename
+    with run_log_block("render", target_type="scenario", target_id=scenario_id) as ctx:
+        composition_id = COMPOSITION_IDS[scenario.template]
+        props = build_props(scenario, session, REMOTION_DIR)
+        ctx.add_meta(composition=composition_id, scenes=len(props.get("scenes", [])))
 
-    log.info(
-        f"[bold]Render başlıyor[/] composition={composition_id} "
-        f"→ {output_path.relative_to(OUTPUT_DIR.parent.parent)}"
-    )
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        output_filename = output_name or f"scenario_{scenario_id}_{composition_id}.mp4"
+        output_path = OUTPUT_DIR / output_filename
 
-    cmd = [
-        "npx",
-        "--no-install",
-        "remotion",
-        "render",
-        composition_id,
-        str(output_path),
-        f"--props={json.dumps(props)}",
-    ]
-    proc = subprocess.run(
-        cmd, cwd=REMOTION_DIR, capture_output=True, text=True
-    )
-    if proc.returncode != 0:
-        log.error(f"[red]Remotion render başarısız:[/]\n{proc.stderr[-2000:]}")
-        raise RuntimeError(f"Render failed with exit {proc.returncode}")
+        log.info(
+            f"[bold]Render başlıyor[/] composition={composition_id} "
+            f"→ {output_path.relative_to(OUTPUT_DIR.parent.parent)}"
+        )
 
-    size_mb = output_path.stat().st_size / (1024 * 1024)
-    duration = sum(s.get("duration_ms", 0) for s in props["scenes"]) / 1000.0
+        cmd = [
+            "npx",
+            "--no-install",
+            "remotion",
+            "render",
+            composition_id,
+            str(output_path),
+            f"--props={json.dumps(props)}",
+        ]
+        proc = subprocess.run(
+            cmd, cwd=REMOTION_DIR, capture_output=True, text=True
+        )
+        if proc.returncode != 0:
+            log.error(f"[red]Remotion render başarısız:[/]\n{proc.stderr[-2000:]}")
+            ctx.add_meta(stderr_tail=proc.stderr[-500:])
+            raise RuntimeError(f"Render failed with exit {proc.returncode}")
+
+        size_mb = output_path.stat().st_size / (1024 * 1024)
+        duration = sum(s.get("duration_ms", 0) for s in props["scenes"]) / 1000.0
+        ctx.add_meta(size_mb=round(size_mb, 1), duration_s=round(duration, 1))
 
     # Thumbnail oluştur (ortadan bir frame)
     thumb_path = _generate_thumbnail(output_path, duration)

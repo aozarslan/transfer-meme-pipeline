@@ -580,6 +580,64 @@ def enrich_single_news(news_id: int) -> dict:
         return {"news_id": news_id, "enrichment": result}
 
 
+@app.post("/api/news/embed-all")
+def embed_all_news(background: BackgroundTasks, limit: int = Query(500, le=2000)) -> dict:
+    """Embedding'i olmayan haberlere OpenAI ile embedding ekle (semantic dedup için).
+
+    Maliyet: ~$0.00002 / haber. 500 haber ≈ $0.01.
+    """
+    from apps.ingestion.embedding_dedup import fill_missing_embeddings
+
+    def _run() -> None:
+        with session_scope() as s:
+            try:
+                fill_missing_embeddings(s, limit=limit)
+            except Exception as exc:
+                log.warning(f"Embed-all hata: {exc}")
+
+    background.add_task(_run)
+    return {"status": "started", "limit": limit}
+
+
+@app.get("/api/news/semantic-dedup")
+def semantic_dedup_analysis(
+    threshold: float = Query(0.85, ge=0.6, le=0.99),
+    lookback_days: int = Query(7, ge=1, le=30),
+    limit: int = Query(150, le=500),
+) -> dict:
+    """Embedding-based semantic dedup — pairwise cosine."""
+    from apps.ingestion.embedding_dedup import cosine_similarity
+
+    cutoff = datetime.utcnow() - timedelta(days=lookback_days)
+    with session_scope() as s:
+        rows = s.scalars(
+            select(News)
+            .where(News.fetched_at >= cutoff)
+            .where(News.embedding.isnot(None))
+            .order_by(desc(News.fetched_at))
+            .limit(limit)
+        ).all()
+
+        pairs = []
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                if not a.embedding or not b.embedding:
+                    continue
+                sim = cosine_similarity(a.embedding, b.embedding)
+                if sim >= threshold:
+                    pairs.append({
+                        "a": {"id": a.id, "title": a.title, "source": a.source.name if a.source else "?"},
+                        "b": {"id": b.id, "title": b.title, "source": b.source.name if b.source else "?"},
+                        "similarity": round(sim, 3),
+                    })
+        pairs.sort(key=lambda x: x["similarity"], reverse=True)
+        return {
+            "scanned": len(rows),
+            "threshold": threshold,
+            "pairs": pairs[:60],
+        }
+
+
 @app.post("/api/news/enrich-all")
 def enrich_all_pending(background: BackgroundTasks, limit: int = Query(30, le=100)) -> dict:
     """Özeti olmayan haberleri toplu zenginleştir (background)."""
@@ -1867,6 +1925,74 @@ def patch_settings(req: SettingsPatchRequest) -> dict:
         object.__setattr__(settings, "humor_level", req.humor_level)
         log.info(f"humor_level → {req.humor_level}")
     return get_settings()
+
+
+@app.get("/api/run-logs")
+def list_run_logs(
+    kind: str | None = None,
+    status: str | None = None,
+    limit: int = Query(50, le=200),
+) -> dict:
+    """Sistem run log'ları (hata + başarı + retry).
+
+    Frontend'de "son aktiviteler" / "hatalar" paneli için.
+    """
+    from shared.db.models import RunLog
+    with session_scope() as s:
+        query = select(RunLog).order_by(desc(RunLog.created_at))
+        if kind:
+            query = query.where(RunLog.kind == kind)
+        if status:
+            query = query.where(RunLog.status == status)
+        rows = s.scalars(query.limit(limit)).all()
+        return {
+            "total": len(rows),
+            "items": [
+                {
+                    "id": r.id,
+                    "kind": r.kind,
+                    "status": r.status,
+                    "target_type": r.target_type,
+                    "target_id": r.target_id,
+                    "message": r.message,
+                    "duration_ms": r.duration_ms,
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                }
+                for r in rows
+            ],
+        }
+
+
+@app.get("/api/run-logs/summary")
+def run_logs_summary(hours: int = Query(24, ge=1, le=168)) -> dict:
+    """Son N saatte hata/başarı dağılımı."""
+    from shared.db.models import RunLog
+    cutoff = datetime.utcnow() - timedelta(hours=hours)
+    with session_scope() as s:
+        rows = s.scalars(
+            select(RunLog).where(RunLog.created_at >= cutoff)
+        ).all()
+        counts: dict[str, dict[str, int]] = {}
+        total_errors = 0
+        total_ok = 0
+        for r in rows:
+            slot = counts.setdefault(r.kind, {"ok": 0, "error": 0, "other": 0})
+            if r.status == "ok":
+                slot["ok"] += 1
+                total_ok += 1
+            elif r.status == "error":
+                slot["error"] += 1
+                total_errors += 1
+            else:
+                slot["other"] += 1
+        return {
+            "hours": hours,
+            "total_ok": total_ok,
+            "total_errors": total_errors,
+            "by_kind": [
+                {"kind": k, **v} for k, v in sorted(counts.items())
+            ],
+        }
 
 
 @app.get("/api/health")

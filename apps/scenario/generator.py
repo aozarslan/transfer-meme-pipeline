@@ -14,6 +14,7 @@ from apps.scenario.prompts import build_system_prompt, build_user_prompt
 from shared.config import settings
 from shared.db.models import News, Scenario, ScenarioStatus, ScenarioTemplate
 from shared.utils.logging import get_logger
+from shared.utils.run_log import log_run
 
 log = get_logger(__name__)
 
@@ -155,11 +156,26 @@ def generate_scenario(
             break
 
     if best_scenario is None:
+        log_run(
+            kind="scenario", status="error",
+            target_type="news", target_id=news.id,
+            message="Hiçbir denemede valid senaryo üretilemedi",
+        )
         raise RuntimeError("Hiçbir denemede valid senaryo üretilemedi")
 
     log.info(
         f"[green]✓[/] Senaryo #{best_scenario.id} kaydedildi "
         f"(kalite={best_score:.1f}): {best_scenario.title}"
+    )
+    log_run(
+        kind="scenario", status="ok",
+        target_type="scenario", target_id=best_scenario.id,
+        message=f"template={template.value} quality={best_score:.1f}",
+        metadata={
+            "template": template.value,
+            "scenes": len(best_scenario.scenes or []),
+            "quality_score": best_score,
+        },
     )
 
     return GenerationResult(

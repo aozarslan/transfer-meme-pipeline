@@ -101,6 +101,8 @@ class News(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     tags: Mapped[list | None] = mapped_column(JSON, nullable=True)
     # ["transfer", "sakatlik", "derbi", "tek_dir", "ic_transfer", "yabanci"] — auto-tag ile dolar
+    embedding: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # text-embedding-3-small (1536 float) — semantic dedup için
 
     status: Mapped[NewsStatus] = mapped_column(Enum(NewsStatus), default=NewsStatus.PENDING, index=True)
 
@@ -187,3 +189,24 @@ class Scenario(Base):
 
     def __repr__(self) -> str:
         return f"<Scenario {self.id}: {self.title[:60]!r} ({self.template.value})>"
+
+
+# --- Sistem run/error log'u (hata izleme + retry) ---
+class RunLog(Base):
+    __tablename__ = "run_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(50), index=True)
+    # "ingest" | "score" | "scenario" | "render" | "tts" | "enrich" | "embed"
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    # "ok" | "error" | "retry" | "skip"
+    target_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # "news" | "scenario" | "character"
+    target_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    metadata_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+    def __repr__(self) -> str:
+        return f"<RunLog #{self.id} {self.kind} {self.status} {self.target_type}#{self.target_id}>"

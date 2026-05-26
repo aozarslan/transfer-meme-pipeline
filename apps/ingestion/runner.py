@@ -20,6 +20,7 @@ from apps.ingestion.tagger import tag_news
 from shared.db.base import session_scope
 from shared.db.models import News, NewsStatus, Source
 from shared.utils.logging import get_logger
+from shared.utils.run_log import log_run
 
 log = get_logger(__name__)
 
@@ -116,5 +117,21 @@ def run_ingestion(source_names: list[str] | None = None) -> IngestionSummary:
         f"dup={summary.total_duplicates} "
         f"atlanan={summary.total_skipped} "
         f"hata={len(summary.errors)}"
+    )
+    log_run(
+        kind="ingest",
+        status="error" if summary.errors else "ok",
+        message=(
+            f"{summary.total_new} yeni, {summary.total_duplicates} dup, "
+            f"{summary.total_skipped} skip"
+        ),
+        metadata={
+            "sources": summary.total_sources,
+            "fetched": summary.total_fetched,
+            "new": summary.total_new,
+            "duplicates": summary.total_duplicates,
+            "skipped": summary.total_skipped,
+            "error_count": len(summary.errors),
+        },
     )
     return summary
