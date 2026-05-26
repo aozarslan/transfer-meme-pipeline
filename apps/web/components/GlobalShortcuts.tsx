@@ -10,6 +10,7 @@ const ROUTES: Record<string, string> = {
   t: "/trends",
   a: "/assets",
   c: "/clubs",
+  v: "/voices",
   l: "/logs",
   ",": "/settings",
 };

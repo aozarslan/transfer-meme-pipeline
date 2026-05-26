@@ -13,6 +13,7 @@ import {
   Keyboard,
   TrendingUp,
   ScrollText,
+  Mic,
 } from "lucide-react";
 import clsx from "clsx";
 import { RecentsList } from "./RecentsList";
@@ -25,6 +26,7 @@ const NAV = [
   { href: "/trends", label: "Trendler", icon: TrendingUp, hint: "g t" },
   { href: "/clubs", label: "Kulüpler", icon: Users, hint: "g c" },
   { href: "/assets", label: "Galeri", icon: ImageIcon, hint: "g a" },
+  { href: "/voices", label: "Sesler", icon: Mic, hint: "g v" },
   { href: "/logs", label: "Loglar", icon: ScrollText, hint: "g l" },
   { href: "/settings", label: "Ayarlar", icon: Settings, hint: "g ," },
 ];

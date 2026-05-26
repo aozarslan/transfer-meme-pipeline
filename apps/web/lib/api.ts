@@ -298,6 +298,23 @@ export const api = {
       }>(`/run-logs/summary?hours=${hours}`),
   },
 
+  voices: () => request<{
+    total: number;
+    by_provider: { edge: number; openai: number };
+    edge_languages: string[];
+    openai_voices: string[];
+    profiles: Array<{
+      character: string;
+      character_id: number | null;
+      provider: "edge" | "openai";
+      voice: string;
+      rate: string;
+      pitch: string;
+      volume: string;
+      instructions: string | null;
+    }>;
+  }>(`/voices`),
+
   health: () => request<{
     overall: "ok" | "warning" | "error";
     errors: number;

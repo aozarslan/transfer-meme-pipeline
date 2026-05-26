@@ -451,6 +451,14 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
               )}
             </div>
           )}
+
+          {/* Senaryo notları */}
+          {!isEditing && (
+            <ScenarioNotes
+              scenarioId={scenarioId}
+              initialNotes={scenario.notes || ""}
+            />
+          )}
         </div>
 
         {/* Sağ: Aksiyon + Video */}
@@ -916,6 +924,63 @@ function SceneEditCard({
           />
           <span className="text-xs text-[var(--color-text-muted)]">ms</span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// --- Senaryo notları (kullanıcı yorumu) ---
+function ScenarioNotes({ scenarioId, initialNotes }: { scenarioId: number; initialNotes: string }) {
+  const toast = useToast();
+  const [notes, setNotes] = useState(initialNotes);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.scenarios.update(scenarioId, { notes });
+      setSavedAt(Date.now());
+      setTimeout(() => setSavedAt(null), 2500);
+      toast.show({ kind: "success", title: "Not kaydedildi" });
+    } catch (e) {
+      toast.show({ kind: "error", title: "Kaydedilemedi", detail: (e as Error).message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const justSaved = savedAt !== null && Date.now() - savedAt < 2500;
+  const dirty = notes !== initialNotes;
+
+  return (
+    <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] mt-4">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
+          Notlar (özel)
+        </h3>
+        {dirty && (
+          <span className="text-[10px] text-[var(--color-warning)] font-semibold">Kaydedilmedi</span>
+        )}
+      </div>
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        rows={3}
+        placeholder="Bu senaryo hakkında özel not (paylaşım fikri, A/B test sonucu, vs.)"
+        className="w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] border border-[var(--color-border)] text-sm focus:border-[var(--color-accent)] focus:outline-none"
+      />
+      <div className="flex items-center justify-end gap-2 mt-2">
+        {justSaved && (
+          <span className="text-xs text-[var(--color-success)] font-semibold">✓ Kaydedildi</span>
+        )}
+        <button
+          onClick={save}
+          disabled={saving || !dirty}
+          className="px-3 py-1.5 rounded-lg bg-[var(--color-accent)] hover:bg-[var(--color-accent-2)] text-black text-xs font-semibold disabled:opacity-50"
+        >
+          {saving ? "..." : "Kaydet"}
+        </button>
       </div>
     </div>
   );

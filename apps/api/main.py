@@ -2019,6 +2019,43 @@ def detect_mouth_all(background: BackgroundTasks) -> dict:
     return {"status": "started", "count": len(ids)}
 
 
+@app.get("/api/voices")
+def list_voices() -> dict:
+    """Tüm karakter voice profile'larını listele."""
+    from apps.tts.voice_profiles import VOICE_PROFILES, EDGE_VOICES_BY_LANG
+    from apps.tts.openai_tts import OPENAI_VOICE_HINTS
+
+    profiles = []
+    for name, profile in VOICE_PROFILES.items():
+        profiles.append({
+            "character": name,
+            "provider": profile.provider,
+            "voice": profile.voice,
+            "rate": profile.rate,
+            "pitch": profile.pitch,
+            "volume": profile.volume,
+            "instructions": profile.instructions,
+        })
+
+    # Karakter ID'lerini ek olarak ekle
+    with session_scope() as s:
+        chars = s.scalars(select(Character)).all()
+        name_to_id = {c.name: c.id for c in chars}
+    for p in profiles:
+        p["character_id"] = name_to_id.get(p["character"])
+
+    return {
+        "profiles": sorted(profiles, key=lambda p: p["character"]),
+        "edge_languages": list(EDGE_VOICES_BY_LANG.keys()),
+        "openai_voices": list(OPENAI_VOICE_HINTS.keys()),
+        "total": len(profiles),
+        "by_provider": {
+            "edge": sum(1 for p in profiles if p["provider"] == "edge"),
+            "openai": sum(1 for p in profiles if p["provider"] == "openai"),
+        },
+    }
+
+
 @app.get("/api/characters/{character_id}/voice-preview")
 def character_voice_preview(character_id: int) -> FileResponse:
     """Karakterin sesini önizle — sabit test cümlesi TTS'i.
