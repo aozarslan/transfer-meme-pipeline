@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { TrendingUp, Flame, Users, Shield, Tag as TagIcon, RefreshCcw } from "lucide-react";
+import { TrendingUp, Flame, Users, Shield, Tag as TagIcon, RefreshCcw, Network } from "lucide-react";
 import { api, type TrendsResponse } from "@/lib/api";
+
+type Relationships = Awaited<ReturnType<typeof api.characters.relationships>>;
 
 const WINDOWS: Array<{ label: string; hours: number }> = [
   { label: "Son 24 sa", hours: 24 },
@@ -14,13 +16,19 @@ const WINDOWS: Array<{ label: string; hours: number }> = [
 
 export default function TrendsPage() {
   const [data, setData] = useState<TrendsResponse | null>(null);
+  const [rel, setRel] = useState<Relationships | null>(null);
   const [loading, setLoading] = useState(true);
   const [windowHours, setWindowHours] = useState(48);
 
   const load = async () => {
     setLoading(true);
     try {
-      setData(await api.trends(windowHours));
+      const [trends, relationships] = await Promise.all([
+        api.trends(windowHours),
+        api.characters.relationships(12).catch(() => null),
+      ]);
+      setData(trends);
+      if (relationships) setRel(relationships);
     } finally {
       setLoading(false);
     }
@@ -128,6 +136,41 @@ export default function TrendsPage() {
           </TrendCard>
         </div>
       ) : null}
+
+      {/* Karakter ilişki ağı — TÜM senaryolardan, pencere bağımsız */}
+      {rel && rel.pairs.length > 0 && (
+        <div className="mt-6 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+          <div className="flex items-center gap-2 mb-4">
+            <Network className="w-5 h-5 text-emerald-400" />
+            <h2 className="text-sm font-bold uppercase tracking-wider">Karakter ikilileri</h2>
+            <span className="text-xs text-[var(--color-text-muted)]">
+              • aynı senaryoda birlikte göründüler
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            {rel.pairs.map((p, i) => (
+              <div
+                key={i}
+                className={`flex items-center gap-3 p-3 rounded-lg ${
+                  p.same_club
+                    ? "bg-[var(--color-accent)]/5 border border-[var(--color-accent)]/20"
+                    : "bg-[var(--color-surface-2)] border border-[var(--color-border)]"
+                }`}
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold truncate">
+                    {p.a} <span className="text-[var(--color-text-muted)] font-normal">×</span> {p.b}
+                  </div>
+                  <div className="text-[10px] text-[var(--color-text-muted)]">
+                    {p.same_club && p.a_club ? `${p.a_club} içi` : `${p.a_club ?? "?"} ↔ ${p.b_club ?? "?"}`}
+                  </div>
+                </div>
+                <div className="font-mono font-bold text-emerald-400 text-sm">{p.count}×</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

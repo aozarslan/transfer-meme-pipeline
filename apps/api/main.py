@@ -327,6 +327,48 @@ def list_news(
         }
 
 
+@app.get("/api/news/dedup-analysis")
+def news_dedup_analysis(
+    threshold: float = Query(0.60, ge=0.40, le=0.95),
+    lookback_days: int = Query(7, ge=1, le=30),
+    limit: int = Query(200, le=500),
+) -> dict:
+    """Son N gündeki haberler arasında benzer çift'leri döndür.
+
+    Threshold: 0.60 → orta-eşleşmeleri de göster (0.80+ ingestion'da skip).
+    """
+    from apps.ingestion.dedup import title_similarity
+
+    cutoff = datetime.utcnow() - timedelta(days=lookback_days)
+    with session_scope() as s:
+        rows = s.scalars(
+            select(News)
+            .where(News.fetched_at >= cutoff)
+            .order_by(desc(News.fetched_at))
+            .limit(limit)
+        ).all()
+
+        pairs = []
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                sim = title_similarity(a.title, b.title)
+                if sim >= threshold:
+                    pairs.append({
+                        "a": {"id": a.id, "title": a.title, "source": a.source.name if a.source else "?", "at": a.fetched_at.isoformat()},
+                        "b": {"id": b.id, "title": b.title, "source": b.source.name if b.source else "?", "at": b.fetched_at.isoformat()},
+                        "similarity": round(sim, 3),
+                    })
+
+        pairs.sort(key=lambda x: x["similarity"], reverse=True)
+
+        return {
+            "scanned": len(rows),
+            "threshold": threshold,
+            "lookback_days": lookback_days,
+            "pairs": pairs[:100],
+        }
+
+
 @app.get("/api/news/{news_id}")
 def get_news(news_id: int) -> NewsOut:
     with session_scope() as s:
@@ -403,6 +445,74 @@ def news_tag_stats() -> dict:
             if v > 0
         ],
         "untagged": untagged,
+    }
+
+
+# ============ Character relationships ============
+
+@app.get("/api/characters/relationships")
+def character_relationships(limit: int = Query(15, le=50)) -> dict:
+    """Aynı senaryoda birlikte görünen karakter çiftleri.
+
+    Karakter etkileşim grafının kenarları + ağırlıkları.
+    """
+    from itertools import combinations
+    from shared.db.models import Character
+
+    pair_counts: dict[tuple[str, str], int] = {}
+    char_solo: dict[str, int] = {}
+
+    with session_scope() as s:
+        scenarios = s.scalars(select(Scenario)).all()
+        for sc in scenarios:
+            chars_in_scenario = set()
+            for scene in (sc.scenes or []):
+                name = scene.get("character")
+                if name:
+                    chars_in_scenario.add(name)
+
+            for ch in chars_in_scenario:
+                char_solo[ch] = char_solo.get(ch, 0) + 1
+
+            # Pairs
+            for a, b in combinations(sorted(chars_in_scenario), 2):
+                key = (a, b)
+                pair_counts[key] = pair_counts.get(key, 0) + 1
+
+        # Karakter id'leri için lookup
+        characters = s.scalars(select(Character)).all()
+        char_meta = {c.name: {"id": c.id, "club": c.club.name if c.club else None} for c in characters}
+
+    pairs = [
+        {
+            "a": a,
+            "b": b,
+            "a_id": char_meta.get(a, {}).get("id"),
+            "b_id": char_meta.get(b, {}).get("id"),
+            "a_club": char_meta.get(a, {}).get("club"),
+            "b_club": char_meta.get(b, {}).get("club"),
+            "count": cnt,
+            "same_club": char_meta.get(a, {}).get("club") == char_meta.get(b, {}).get("club"),
+        }
+        for (a, b), cnt in pair_counts.items()
+    ]
+    pairs.sort(key=lambda x: x["count"], reverse=True)
+
+    solo = [
+        {
+            "name": name,
+            "id": char_meta.get(name, {}).get("id"),
+            "club": char_meta.get(name, {}).get("club"),
+            "count": cnt,
+        }
+        for name, cnt in char_solo.items()
+    ]
+    solo.sort(key=lambda x: x["count"], reverse=True)
+
+    return {
+        "total_scenarios": sum(1 for _ in pair_counts) + len(solo),
+        "pairs": pairs[:limit],
+        "solo": solo[:limit],
     }
 
 

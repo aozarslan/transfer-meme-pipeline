@@ -176,6 +176,17 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ ids, action }),
       }),
+    dedupAnalysis: (threshold = 0.6, lookbackDays = 7) =>
+      request<{
+        scanned: number;
+        threshold: number;
+        lookback_days: number;
+        pairs: Array<{
+          a: { id: number; title: string; source: string; at: string };
+          b: { id: number; title: string; source: string; at: string };
+          similarity: number;
+        }>;
+      }>(`/news/dedup-analysis?threshold=${threshold}&lookback_days=${lookbackDays}`),
   },
 
   renderQueue: {
@@ -310,6 +321,17 @@ export const api = {
       const q = club ? `?club=${encodeURIComponent(club)}` : "";
       return request<Character[]>(`/characters${q}`);
     },
+    relationships: (limit = 15) =>
+      request<{
+        total_scenarios: number;
+        pairs: Array<{
+          a: string; b: string;
+          a_id: number | null; b_id: number | null;
+          a_club: string | null; b_club: string | null;
+          count: number; same_club: boolean;
+        }>;
+        solo: Array<{ name: string; id: number | null; club: string | null; count: number }>;
+      }>(`/characters/relationships?limit=${limit}`),
     get: (id: number) => request<Character>(`/characters/${id}`),
     update: (id: number, patch: { mouth_box?: MouthBox; visual_features?: string; personality?: string; catchphrases?: string[] }) =>
       request<Character>(`/characters/${id}`, {
