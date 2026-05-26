@@ -15,6 +15,7 @@ import {
   ScrollText,
 } from "lucide-react";
 import clsx from "clsx";
+import { RecentsList } from "./RecentsList";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, hint: "g h" },
@@ -69,6 +70,9 @@ export function Sidebar() {
             </Link>
           );
         })}
+
+        {/* Recently viewed */}
+        <RecentsList />
       </nav>
 
       {/* Footer */}

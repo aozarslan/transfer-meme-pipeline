@@ -555,9 +555,14 @@ def list_news(
             except ValueError:
                 raise HTTPException(400, f"Geçersiz status: {status}")
         if search:
-            query = query.where(News.title.contains(search))
+            # title VEYA content içinde ara (full-text basit LIKE)
+            query = query.where(
+                or_(News.title.contains(search), News.content.contains(search))
+            )
         if club:
-            query = query.where(News.title.contains(club))
+            query = query.where(
+                or_(News.title.contains(club), News.content.contains(club))
+            )
         if tag:
             # JSON contains — SQLite'da LIKE ile token bul
             query = query.where(News.tags.isnot(None)).where(News.tags.cast(String).contains(f'"{tag}"'))

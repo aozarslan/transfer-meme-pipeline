@@ -34,6 +34,7 @@ import {
 import { Badge } from "@/components/Badge";
 import { useToast } from "@/components/Toast";
 import { useShortcuts } from "@/lib/shortcuts";
+import { addRecent } from "@/lib/recents";
 
 const TEMPLATE_LABELS: Record<string, string> = {
   breaking_news: "Breaking News",
@@ -114,6 +115,8 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
       ]);
       setScenario(sc);
       setCharacters(chs);
+      // Son görüntülenen senaryolar
+      addRecent({ type: "scenario", id: sc.id, title: sc.title });
     } catch (e) {
       console.error(e);
     } finally {
@@ -190,7 +193,19 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
       if (newIdx < 0 || newIdx >= prev.length) return prev;
       const next = [...prev];
       [next[idx], next[newIdx]] = [next[newIdx], next[idx]];
-      // scene_id'leri yeniden numarala
+      return next.map((s, i) => ({ ...s, scene_id: i + 1 }));
+    });
+  };
+
+  const reorderScenes = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx) return;
+    setEditScenes((prev) => {
+      if (fromIdx < 0 || fromIdx >= prev.length || toIdx < 0 || toIdx >= prev.length) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
       return next.map((s, i) => ({ ...s, scene_id: i + 1 }));
     });
   };
@@ -363,17 +378,35 @@ export default function ScenarioDetailPage({ params }: { params: Promise<{ id: s
 
           {isEditing ? (
             editScenes.map((sc, idx) => (
-              <SceneEditCard
+              <div
                 key={idx}
-                idx={idx}
-                scene={sc}
-                characters={characters}
-                totalScenes={editScenes.length}
-                scenarioId={scenarioId}
-                onChange={(patch) => updateScene(idx, patch)}
-                onDelete={() => deleteScene(idx)}
-                onMove={(dir) => moveScene(idx, dir)}
-              />
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("text/plain", String(idx));
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const fromIdx = parseInt(e.dataTransfer.getData("text/plain"), 10);
+                  if (!Number.isNaN(fromIdx)) reorderScenes(fromIdx, idx);
+                }}
+                className="cursor-move"
+              >
+                <SceneEditCard
+                  idx={idx}
+                  scene={sc}
+                  characters={characters}
+                  totalScenes={editScenes.length}
+                  scenarioId={scenarioId}
+                  onChange={(patch) => updateScene(idx, patch)}
+                  onDelete={() => deleteScene(idx)}
+                  onMove={(dir) => moveScene(idx, dir)}
+                />
+              </div>
             ))
           ) : viewMode === "list" ? (
             <>

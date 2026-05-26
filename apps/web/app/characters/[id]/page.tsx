@@ -7,6 +7,7 @@ import {
   Check, Sparkles, Play, Volume2, Film, Clock,
 } from "lucide-react";
 import { api, type Character, type MouthBox } from "@/lib/api";
+import { addRecent } from "@/lib/recents";
 
 type SceneHistory = Awaited<ReturnType<typeof api.characters.sceneHistory>>;
 
@@ -31,6 +32,7 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
       const c = await api.characters.get(charId);
       setCharacter(c);
       if (c.mouth_box) setMouth(c.mouth_box);
+      addRecent({ type: "character", id: c.id, title: c.name });
     } finally {
       setLoading(false);
     }
