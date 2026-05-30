@@ -23,8 +23,8 @@ log = get_logger(__name__)
 # Head/Body kesim noktası — face_parts varsa head_bbox.y + head_bbox.h kullan,
 # yoksa default 0.55 (üst %55 kafa).
 DEFAULT_HEAD_RATIO = 0.62
-# Blend zone (soft mask) — yüzde olarak (daha geniş blend → birleşim çizgisi gizlenir)
-BLEND_HEIGHT_PCT = 0.10
+# Blend zone (soft mask) — yüzde olarak (geniş blend → birleşim çizgisi tamamen gizlenir)
+BLEND_HEIGHT_PCT = 0.15
 
 
 def split_character_image(
@@ -52,15 +52,15 @@ def split_character_image(
     cut_y = int(h * cut_ratio)
     blend_h = int(h * BLEND_HEIGHT_PCT)
 
-    # Head: 0 → cut_y + blend_h (overlap)
-    head = img.crop((0, 0, w, min(h, cut_y + blend_h)))
-    # Body: cut_y - blend_h → h (overlap)
-    body = img.crop((0, max(0, cut_y - blend_h), w, h))
+    # Head: 0 → cut_y + blend_h * 2 (geniş overlap — birleşim çizgisi gizlenir)
+    head = img.crop((0, 0, w, min(h, cut_y + blend_h * 2)))
+    # Body: cut_y - blend_h * 2 → h (geniş overlap)
+    body = img.crop((0, max(0, cut_y - blend_h * 2), w, h))
 
-    # Head: alt kısmı soft fade (transparency'e doğru)
-    head = _apply_bottom_fade(head, blend_h * 2)
-    # Body: üst kısmı soft fade
-    body = _apply_top_fade(body, blend_h * 2)
+    # Head: alt kısmı uzun soft fade (transparency'e doğru) — yumuşak geçiş
+    head = _apply_bottom_fade(head, blend_h * 3)
+    # Body: üst kısmı uzun soft fade
+    body = _apply_top_fade(body, blend_h * 3)
 
     # Output paths
     out_dir = output_dir or image_path.parent
