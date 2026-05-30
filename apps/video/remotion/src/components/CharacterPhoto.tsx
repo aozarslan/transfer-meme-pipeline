@@ -304,13 +304,9 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
               emotion={emotion}
               gesture={gesture}
             />
-            {/* ARM POSES — SVG kol overlay (gesture'a göre) */}
-            {(() => {
-              const armPose = gestureToArmPose(gesture);
-              return armPose && armPose !== "neutral" ? (
-                <ArmOverlayPair pose={armPose} />
-              ) : null;
-            })()}
+            {/* ARM POSES — ŞİMDİLİK DEVRE DIŞI: body image içinde kollar zaten var,
+                ekstra SVG kollar pozisyonu yanlış çıkıyordu. Yeniden tasarlanacak. */}
+            {/* <ArmOverlayPair pose={armPose} /> */}
             {/* HEAD — üst katman: Y rotasyonu + nodding + bağımsız sallanma
                 MOUTH + FACE overlay'leri head içinde → kafayla birlikte hareket eder */}
             <DetachedHeadLayer

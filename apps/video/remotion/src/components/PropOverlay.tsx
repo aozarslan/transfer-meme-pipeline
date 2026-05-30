@@ -93,11 +93,12 @@ const Telefon: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
 
 // === Sözleşme ===
 const Sozlesme: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
-  <div style={{ ...style, left: 80, bottom: 500 }}>
+  // Sol alt köşeye, daha küçük (yüze değmesin)
+  <div style={{ ...style, left: 40, bottom: 280 }}>
     <div
       style={{
-        width: 220,
-        height: 290,
+        width: 140,
+        height: 180,
         background: "#fff",
         borderRadius: 6,
         boxShadow: "0 12px 30px rgba(0,0,0,0.4)",
@@ -105,65 +106,65 @@ const Sozlesme: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
         transform: "rotate(-8deg)",
       }}
     >
-      <div style={{ fontWeight: "bold", fontSize: 18, color: "#0f172a", marginBottom: 12 }}>
+      <div style={{ fontWeight: "bold", fontSize: 12, color: "#0f172a", marginBottom: 8 }}>
         SÖZLEŞME
       </div>
-      {Array.from({ length: 7 }).map((_, i) => (
+      {Array.from({ length: 5 }).map((_, i) => (
         <div
           key={i}
           style={{
-            height: 6,
+            height: 4,
             background: "#cbd5e1",
-            marginBottom: 10,
+            marginBottom: 6,
             width: `${50 + Math.random() * 40}%`,
             borderRadius: 2,
           }}
         />
       ))}
-      <div style={{ marginTop: 24, color: "#dc2626", fontSize: 32, fontFamily: "cursive", transform: "rotate(-5deg)" }}>
+      <div style={{ marginTop: 12, color: "#dc2626", fontSize: 18, fontFamily: "cursive", transform: "rotate(-5deg)" }}>
         ✍ İmza
       </div>
     </div>
   </div>
 );
 
-// === Valiz ===
+// === Valiz === (sağ alt köşeye küçült)
 const Valiz: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
-  <div style={{ ...style, left: 80, bottom: 480, fontSize: 200 }}>
+  <div style={{ ...style, right: 60, bottom: 350, fontSize: 120 }}>
     🧳
   </div>
 );
 
-// === Kahve ===
+// === Kahve === (sağ alt, küçük)
 const Kahve: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
-  <div style={{ ...style, right: 100, bottom: 700, fontSize: 140 }}>
+  <div style={{ ...style, right: 60, bottom: 320, fontSize: 80 }}>
     ☕
   </div>
 );
 
-// === Pasaport ===
+// === Pasaport === (sağ üst köşe, küçük)
 const Pasaport: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
   <div
     style={{
       ...style,
-      right: 100,
-      top: 600,
-      width: 200,
-      height: 270,
+      right: 50,
+      top: 280,
+      width: 110,
+      height: 150,
       background: "linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%)",
-      borderRadius: 10,
-      padding: 20,
+      borderRadius: 8,
+      padding: 12,
       color: "#fde047",
       fontWeight: "bold",
-      fontSize: 24,
+      fontSize: 14,
       textAlign: "center",
       transform: "rotate(8deg)",
-      boxShadow: "0 10px 25px rgba(0,0,0,0.4)",
+      boxShadow: "0 8px 18px rgba(0,0,0,0.4)",
     }}
   >
-    <div style={{ fontSize: 36, marginBottom: 30 }}>🌍</div>
+    <div style={{ fontSize: 22, marginBottom: 14 }}>🌍</div>
     <div>PASAPORT</div>
-    <div style={{ fontSize: 14, opacity: 0.7, marginTop: 6 }}>PORTUGAL</div>
+    <div style={{ fontSize: 9, opacity: 0.7, marginTop: 4 }}>PORTUGAL</div>
   </div>
 );
 
@@ -172,33 +173,33 @@ const UcakBileti: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
   <div
     style={{
       ...style,
-      left: 100,
-      bottom: 600,
-      width: 340,
-      height: 140,
+      left: 40,
+      bottom: 320,
+      width: 200,
+      height: 90,
       background: "#fff",
-      borderRadius: 8,
+      borderRadius: 6,
       transform: "rotate(-6deg)",
-      boxShadow: "0 10px 25px rgba(0,0,0,0.4)",
+      boxShadow: "0 8px 18px rgba(0,0,0,0.4)",
       display: "flex",
       overflow: "hidden",
     }}
   >
-    <div style={{ flex: 2, padding: 12, color: "#0f172a" }}>
-      <div style={{ fontSize: 12, color: "#94a3b8" }}>BOARDING PASS</div>
-      <div style={{ fontSize: 22, fontWeight: "bold" }}>IST → RUH</div>
-      <div style={{ fontSize: 14, marginTop: 4 }}>SİLVA / BERNARDO</div>
-      <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 6 }}>SEAT 1A • FIRST</div>
+    <div style={{ flex: 2, padding: 8, color: "#0f172a" }}>
+      <div style={{ fontSize: 8, color: "#94a3b8" }}>BOARDING PASS</div>
+      <div style={{ fontSize: 14, fontWeight: "bold" }}>IST → RUH</div>
+      <div style={{ fontSize: 9, marginTop: 2 }}>SİLVA / BERNARDO</div>
+      <div style={{ fontSize: 7, color: "#94a3b8", marginTop: 4 }}>SEAT 1A • FIRST</div>
     </div>
     <div
       style={{
         flex: 1,
         background: "#fbbf24",
-        borderLeft: "3px dashed #fde047",
+        borderLeft: "2px dashed #fde047",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontSize: 60,
+        fontSize: 38,
       }}
     >
       ✈️
@@ -206,9 +207,9 @@ const UcakBileti: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
   </div>
 );
 
-// === Saat — sayaç ===
+// === Saat — sayaç === (sağ üst köşe, küçük)
 const Saat: React.FC<{ style: React.CSSProperties }> = ({ style }) => (
-  <div style={{ ...style, right: 100, top: 800, fontSize: 160 }}>
+  <div style={{ ...style, right: 50, top: 400, fontSize: 90 }}>
     ⏰
   </div>
 );
