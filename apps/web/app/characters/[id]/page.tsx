@@ -217,15 +217,29 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
                       <span className="font-semibold uppercase text-[var(--color-text-muted)]">{k}</span>
                       <span className="font-mono text-[var(--color-accent)]">{mouth[k].toFixed(3)}</span>
                     </div>
-                    <input
-                      type="range"
-                      min={k === "w" || k === "h" ? 0.01 : 0}
-                      max={1}
-                      step={0.005}
-                      value={mouth[k]}
-                      onChange={(e) => setMouth({ ...mouth, [k]: parseFloat(e.target.value) })}
-                      className="w-full accent-[var(--color-accent)]"
-                    />
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={k === "w" || k === "h" ? 0.01 : 0}
+                        max={1}
+                        step={0.002}
+                        value={mouth[k]}
+                        onChange={(e) => setMouth({ ...mouth, [k]: parseFloat(e.target.value) })}
+                        className="flex-1 accent-[var(--color-accent)]"
+                      />
+                      <input
+                        type="number"
+                        min={k === "w" || k === "h" ? 0.01 : 0}
+                        max={1}
+                        step={0.001}
+                        value={mouth[k].toFixed(3)}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (!Number.isNaN(v)) setMouth({ ...mouth, [k]: v });
+                        }}
+                        className="w-16 text-xs px-1.5 py-0.5 rounded bg-[var(--color-bg)] border border-[var(--color-border)] font-mono text-[var(--color-accent)]"
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
