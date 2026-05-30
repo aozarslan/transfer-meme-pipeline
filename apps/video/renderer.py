@@ -209,8 +209,15 @@ def _load_character_visuals(session: Session) -> dict[str, dict]:
                 rel_path = relative
             else:
                 rel_path = f"character_images/{Path(relative).name}"
+            # Head/body split varsa onları da geç
+            head_rel = rel_path.replace(".png", "_head.png")
+            body_rel = rel_path.replace(".png", "_body.png")
+            head_abs = DATA_DIR / head_rel
+            body_abs = DATA_DIR / body_rel
             result[c.name] = {
                 "image_url": rel_path,
+                "head_url": head_rel if head_abs.exists() else None,
+                "body_url": body_rel if body_abs.exists() else None,
                 "mouth_box": c.mouth_box,
                 "face_parts": getattr(c, "face_parts", None),
             }
@@ -290,6 +297,10 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
         if char_name and char_name in character_visuals:
             cv = character_visuals[char_name]
             scene["character_image_url"] = cv["image_url"]
+            if cv.get("head_url"):
+                scene["character_head_url"] = cv["head_url"]
+            if cv.get("body_url"):
+                scene["character_body_url"] = cv["body_url"]
             if cv.get("mouth_box"):
                 scene["character_mouth_box"] = cv["mouth_box"]
             if cv.get("face_parts"):

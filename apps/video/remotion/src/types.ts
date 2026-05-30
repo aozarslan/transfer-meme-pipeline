@@ -62,6 +62,10 @@ export type Scene = {
   visual_note?: string;
   /** Karakter gerçek resmi varsa (publicDir altında relatif path) */
   character_image_url?: string;
+  /** Karakter PNG'sinin kafa katmanı (head split) */
+  character_head_url?: string;
+  /** Karakter PNG'sinin gövde katmanı (body split) */
+  character_body_url?: string;
   /** Resim varsa ağız bölgesi (0-1 normalize) */
   character_mouth_box?: { x: number; y: number; w: number; h: number };
   /** Live2D rigging için tüm yüz parça haritası (varsa eye blink + brow raise aktif) */

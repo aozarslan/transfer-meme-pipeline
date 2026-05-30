@@ -13,8 +13,32 @@
 import { interpolate, useCurrentFrame, useVideoConfig, spring, Img, staticFile, AbsoluteFill } from "remotion";
 import type { Gesture, WordBoundary } from "../types";
 import { getActiveViseme, getVisemeShape } from "../lib/visemes";
+import { ArmOverlayPair, type ArmPose } from "./ArmPoses";
 
 type BBox = { x: number; y: number; w: number; h: number };
+
+// Gesture → Arm pose mapping
+function gestureToArmPose(gesture?: Gesture): ArmPose | null {
+  if (!gesture) return null;
+  switch (gesture) {
+    case "point":         return "point";
+    case "raise-fist":    return "fist_up";
+    case "facepalm":      return "facepalm";
+    case "shrug":         return "shrug";
+    case "wave":          return "wave";
+    case "head_turn":     return "neutral";
+    case "shoulder_shake": return "neutral";
+    case "throw":         return "point";
+    case "sit_down":      return "arms_crossed";
+    case "stand_up":      return "open_arms";
+    case "shocked":       return "open_arms";
+    case "nod":           return "neutral";
+    case "shake":         return "neutral";
+    case "laugh":         return "neutral";
+    case "panic":         return "open_arms";
+    default:              return null;
+  }
+}
 
 export interface FaceParts {
   mouth?: BBox;
@@ -32,6 +56,10 @@ export interface CharacterPhotoProps {
   mouthBox: { x: number; y: number; w: number; h: number };
   /** Live2D rigging için tam yüz parça haritası (varsa eye blink + brow raise aktif) */
   faceParts?: FaceParts;
+  /** Multi-layer mode: kafa PNG (varsa bağımsız 3D dönme + sallanma) */
+  headUrl?: string;
+  /** Multi-layer mode: gövde PNG (varsa bağımsız nefes + sway) */
+  bodyUrl?: string;
   audioAmplitudes?: number[];
   wordBoundaries?: WordBoundary[];
   emotion?: string;
@@ -48,6 +76,8 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   imageUrl,
   mouthBox,
   faceParts,
+  headUrl,
+  bodyUrl,
   audioAmplitudes,
   wordBoundaries,
   emotion = "sakin",
@@ -230,19 +260,50 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
         `,
         transformOrigin: "center 40%",
       }}>
-        <Img
-          src={staticFile(imageUrl)}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            objectPosition: "center",
-            filter: "drop-shadow(0 18px 30px rgba(0,0,0,0.55))",
-          }}
-        />
+        {/* MULTI-LAYER MODE: head + body bağımsız katmanlar (Rick & Morty tarzı) */}
+        {headUrl && bodyUrl ? (
+          <>
+            {/* BODY — alt katman: nefes alıyor + hafif sway */}
+            <BodyLayer
+              bodyUrl={bodyUrl}
+              frame={frame}
+              amplitude={currentAmp}
+              emotion={emotion}
+              gesture={gesture}
+            />
+            {/* ARM POSES — SVG kol overlay (gesture'a göre) */}
+            {(() => {
+              const armPose = gestureToArmPose(gesture);
+              return armPose && armPose !== "neutral" ? (
+                <ArmOverlayPair pose={armPose} />
+              ) : null;
+            })()}
+            {/* HEAD — üst katman: Y rotasyonu + nodding + bağımsız sallanma */}
+            <DetachedHeadLayer
+              headUrl={headUrl}
+              frame={frame}
+              amplitude={currentAmp}
+              emotion={emotion}
+              gesture={gesture}
+              talking={talking}
+            />
+          </>
+        ) : (
+          // SINGLE-LAYER FALLBACK (eski tek PNG yöntem)
+          <Img
+            src={staticFile(imageUrl)}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: "center",
+              filter: "drop-shadow(0 18px 30px rgba(0,0,0,0.55))",
+            }}
+          />
+        )}
 
-        {/* Live2D: Layered head overlay — bağımsız head sway (Character Animator tarzı) */}
-        {faceParts?.head_bbox && (
+        {/* Live2D: Layered head overlay — eski sistem, fallback için */}
+        {faceParts?.head_bbox && !headUrl && (
           <HeadLayer
             imageUrl={imageUrl}
             headBbox={faceParts.head_bbox}
@@ -546,5 +607,161 @@ const FaceAnimationLayer: React.FC<FaceAnimationLayerProps> = ({
       {renderBrow(faceParts.left_brow, "left-brow", "L")}
       {renderBrow(faceParts.right_brow, "right-brow", "R")}
     </>
+  );
+};
+
+
+// =============================================================================
+// BodyLayer — Bağımsız gövde katmanı (nefes alma + sway + omuz silkme)
+// =============================================================================
+
+interface BodyLayerProps {
+  bodyUrl: string;
+  frame: number;
+  amplitude: number;
+  emotion?: string;
+  gesture?: Gesture;
+}
+
+const BodyLayer: React.FC<BodyLayerProps> = ({ bodyUrl, frame, amplitude, emotion, gesture }) => {
+  // Body breathing — kafadan daha belirgin (gövde nefes alıyor)
+  const breathScale = 1 + Math.sin(frame * 0.07) * 0.018;
+  // Sol-sağ sway — emotion'a göre frekans değişir
+  const swayFreq = emotion === "hararetli" ? 0.14 : 0.06;
+  const swayAmp = emotion === "hararetli" ? 6 : 3;
+  let swayX = Math.sin(frame * swayFreq) * swayAmp;
+  // Omuz silkme — shrug gesture
+  let shoulderShake = 0;
+  let bodyScaleY = 1;
+  if (gesture === "shrug") {
+    bodyScaleY = 1 + Math.sin(frame * 0.4) * 0.06;
+    shoulderShake = Math.sin(frame * 0.5) * 4;
+  }
+  // Konuşurken amplitude → omuz hafif yukarı
+  const talkLift = amplitude * 5;
+
+  return (
+    <Img
+      src={staticFile(bodyUrl)}
+      style={{
+        position: "absolute",
+        left: 0,
+        bottom: 0,
+        width: "100%",
+        height: "auto",
+        // Gövde alttan sabit, üste doğru kafa ile birleşir
+        transform: `
+          translateX(${swayX + shoulderShake}px)
+          translateY(${-talkLift}px)
+          scaleX(${breathScale})
+          scaleY(${breathScale * bodyScaleY})
+        `,
+        transformOrigin: "center bottom",
+        filter: "drop-shadow(0 12px 20px rgba(0,0,0,0.45))",
+        objectFit: "cover",
+      }}
+    />
+  );
+};
+
+// =============================================================================
+// DetachedHeadLayer — Bağımsız kafa katmanı
+// (3D Y rotasyonu + nodding + bağımsız sallanma — Rick & Morty stili)
+// =============================================================================
+
+interface DetachedHeadLayerProps {
+  headUrl: string;
+  frame: number;
+  amplitude: number;
+  emotion?: string;
+  gesture?: Gesture;
+  talking?: boolean;
+}
+
+const DetachedHeadLayer: React.FC<DetachedHeadLayerProps> = ({
+  headUrl, frame, amplitude, emotion, gesture, talking,
+}) => {
+  // --- 3D Y rotasyonu — kafa sağa-sola dönsün (-12° ↔ +12°) ---
+  // Yavaş periyodik sin wave + konuşurken vurgu ile
+  const rotYBase = Math.sin(frame * 0.04) * 8;
+  // Emotion vurgusu
+  const rotYBoost = (
+    emotion === "alaycı"   ?  6 :
+    emotion === "sinirli"  ? -4 :
+    emotion === "şaşkın"   ?  0 :
+    emotion === "dramatik" ? -3 :
+    0
+  );
+  const rotY = rotYBase + rotYBoost;
+
+  // --- X rotasyonu (nodding — yukarı aşağı) ---
+  // Konuşurken amplitude ile kafa hafif nodlar
+  const rotX = (
+    talking
+      ? Math.sin(frame * 0.18) * 3 + amplitude * 8
+      : Math.sin(frame * 0.05) * 1.5
+  );
+
+  // --- Z rotasyonu (tilt — sağa sola eğilme) ---
+  let rotZ = (
+    emotion === "alaycı"   ? -3 :
+    emotion === "hüzünlü"  ?  4 :
+    emotion === "dramatik" ? -2 :
+    Math.sin(frame * 0.05) * 1.5
+  );
+
+  // --- Y translate (head bob — Rick & Morty kafa zıplaması) ---
+  const bobFreq = emotion === "hararetli" ? 0.22 : 0.12;
+  const bobAmp = emotion === "hararetli" ? 7 : 3;
+  let bobY = Math.sin(frame * bobFreq) * bobAmp;
+
+  // Gesture overrides
+  if (gesture === "nod") {
+    bobY = Math.sin(frame * 0.4) * 16;
+    rotZ = 0;
+  } else if (gesture === "shake" || gesture === "head_turn") {
+    rotZ = Math.sin(frame * 0.5) * 12;
+  } else if (gesture === "laugh") {
+    bobY = Math.sin(frame * 0.55) * 12;
+    rotZ = Math.sin(frame * 0.45) * 4;
+  } else if (gesture === "facepalm") {
+    rotZ = 18; bobY = 12;
+  } else if (gesture === "panic") {
+    rotZ = Math.sin(frame * 1.4) * 6;
+    bobY = Math.sin(frame * 1.5) * 5;
+  }
+
+  // --- Head scale (squash & stretch) ---
+  let scale = 1;
+  if (gesture === "shocked") scale = 1.08;       // şok → büyük göz büyük kafa
+  if (gesture === "laugh")   scale = 1.04;
+  // Amplitude'a göre talk emphasis (mikro squash)
+  scale += amplitude * 0.04;
+
+  return (
+    <Img
+      src={staticFile(headUrl)}
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width: "100%",
+        height: "auto",
+        // Perspektif 3D rotasyon için
+        transformStyle: "preserve-3d",
+        perspective: "800px",
+        // Tüm hareketler birleşik
+        transform: `
+          translateY(${bobY}px)
+          scale(${scale})
+          rotateY(${rotY}deg)
+          rotateX(${rotX}deg)
+          rotateZ(${rotZ}deg)
+        `,
+        transformOrigin: "center 75%",  // boyun bölgesi pivot
+        filter: "drop-shadow(0 14px 22px rgba(0,0,0,0.5))",
+        objectFit: "cover",
+      }}
+    />
   );
 };
