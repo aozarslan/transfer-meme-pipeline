@@ -22,9 +22,9 @@ log = get_logger(__name__)
 
 # Head/Body kesim noktası — face_parts varsa head_bbox.y + head_bbox.h kullan,
 # yoksa default 0.55 (üst %55 kafa).
-DEFAULT_HEAD_RATIO = 0.55
-# Blend zone (soft mask) — yüzde olarak
-BLEND_HEIGHT_PCT = 0.06
+DEFAULT_HEAD_RATIO = 0.62
+# Blend zone (soft mask) — yüzde olarak (daha geniş blend → birleşim çizgisi gizlenir)
+BLEND_HEIGHT_PCT = 0.10
 
 
 def split_character_image(
@@ -108,7 +108,11 @@ def _apply_top_fade(img: Image.Image, fade_height: int) -> Image.Image:
 
 
 def batch_split_all_characters() -> int:
-    """Tüm karakterlerin head/body split'ini üret. face_parts varsa kullan."""
+    """Tüm karakterlerin head/body split'ini üret. face_parts varsa kullan.
+
+    Akıllı kesim noktası: mouth altından kes ki mouth head içinde kalsın.
+    Böylece kafa dönerken ağız da birlikte döner (Live2D).
+    """
     from sqlalchemy import select
     from shared.db.base import session_scope
     from shared.db.models import Character
@@ -122,12 +126,21 @@ def batch_split_all_characters() -> int:
             if not img_path.exists():
                 continue
 
-            # face_parts'tan head_bbox al
-            head_bottom_y = None
+            # Kesim noktası seçimi (akıllı):
+            #  1. mouth'un alt sınırı + chin için 0.08 safety
+            #  2. head_bbox.y + h
+            #  3. Default 0.62 (sweater'lı karakterler için)
+            cut_candidates = []
             if c.face_parts and isinstance(c.face_parts, dict):
+                mouth = c.face_parts.get("mouth")
+                if mouth:
+                    cut_candidates.append(mouth.get("y", 0) + mouth.get("h", 0) + 0.08)
                 head_bbox = c.face_parts.get("head_bbox")
                 if head_bbox:
-                    head_bottom_y = head_bbox.get("y", 0) + head_bbox.get("h", 0)
+                    cut_candidates.append(head_bbox.get("y", 0) + head_bbox.get("h", 0))
+
+            # En aşağıdaki cut noktasını seç (mouth dahil olsun)
+            head_bottom_y = max(cut_candidates) if cut_candidates else DEFAULT_HEAD_RATIO
 
             try:
                 split_character_image(img_path, head_bottom_y=head_bottom_y)

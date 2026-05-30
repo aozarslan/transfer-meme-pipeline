@@ -278,7 +278,8 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
                 <ArmOverlayPair pose={armPose} />
               ) : null;
             })()}
-            {/* HEAD — üst katman: Y rotasyonu + nodding + bağımsız sallanma */}
+            {/* HEAD — üst katman: Y rotasyonu + nodding + bağımsız sallanma
+                MOUTH + FACE overlay'leri head içinde → kafayla birlikte hareket eder */}
             <DetachedHeadLayer
               headUrl={headUrl}
               frame={frame}
@@ -286,6 +287,29 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
               emotion={emotion}
               gesture={gesture}
               talking={talking}
+              mouthOverlay={
+                <MouthOverlay
+                  mouthBox={mouthBox}
+                  mouthOpenness={mouthOpenness}
+                  mouthWidth={mouthWidth}
+                  lipPress={lipPress}
+                  teethVisible={teethVisible}
+                  // Head image karakterin üst ~70%'i — mouth.y / 0.7 ≈ head içinde doğru pozisyon
+                  yScale={0.72}
+                />
+              }
+              faceOverlay={
+                faceParts ? (
+                  <FaceAnimationLayer
+                    faceParts={faceParts}
+                    frame={frame}
+                    fps={fps}
+                    emotion={emotion}
+                    gesture={gesture}
+                    amplitude={currentAmp}
+                  />
+                ) : null
+              }
             />
           </>
         ) : (
@@ -314,8 +338,9 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           />
         )}
 
-        {/* Live2D: Eye blink + brow raise (face_parts varsa) */}
-        {faceParts && (
+        {/* Live2D: Eye blink + brow raise (face_parts varsa)
+            Multi-layer mode'da bu head içinde — burada SADECE single-layer için */}
+        {faceParts && !headUrl && (
           <FaceAnimationLayer
             faceParts={faceParts}
             frame={frame}
@@ -326,7 +351,9 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           />
         )}
 
-        {/* Animasyonlu ağız — viseme-aware */}
+        {/* Animasyonlu ağız — viseme-aware
+            Multi-layer mode'da MouthOverlay head içinde — burada SADECE single-layer */}
+        {!headUrl && (
         <div style={{
           position: "absolute",
           left: `${mx}%`,
@@ -399,6 +426,7 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
             );
           })()}
         </div>
+        )}
       </div>
 
       {/* Gesture overlay: raise-fist */}
@@ -667,6 +695,7 @@ const BodyLayer: React.FC<BodyLayerProps> = ({ bodyUrl, frame, amplitude, emotio
 // =============================================================================
 // DetachedHeadLayer — Bağımsız kafa katmanı
 // (3D Y rotasyonu + nodding + bağımsız sallanma — Rick & Morty stili)
+// MOUTH + EYES + BROWS bu katmanın İÇİNDE → kafa dönerken birlikte hareket eder
 // =============================================================================
 
 interface DetachedHeadLayerProps {
@@ -676,10 +705,16 @@ interface DetachedHeadLayerProps {
   emotion?: string;
   gesture?: Gesture;
   talking?: boolean;
+  /** Mouth/eyes overlay'leri head içine yerleştir (her zaman head'le birlikte hareket eder) */
+  mouthOverlay?: React.ReactNode;
+  faceOverlay?: React.ReactNode;
+  /** Head bbox karakter PNG'sinin TAMAMINA göre — overlay'leri head'in INSIDE'ına çevirmek için */
+  headBboxInSource?: BBox;
 }
 
 const DetachedHeadLayer: React.FC<DetachedHeadLayerProps> = ({
   headUrl, frame, amplitude, emotion, gesture, talking,
+  mouthOverlay, faceOverlay, headBboxInSource,
 }) => {
   // --- 3D Y rotasyonu — kafa sağa-sola dönsün (-12° ↔ +12°) ---
   // Yavaş periyodik sin wave + konuşurken vurgu ile
@@ -738,19 +773,17 @@ const DetachedHeadLayer: React.FC<DetachedHeadLayerProps> = ({
   // Amplitude'a göre talk emphasis (mikro squash)
   scale += amplitude * 0.04;
 
+  // Head'in viewport içindeki pozisyonu (üstte) — overlay'lerin de bu konuma göre yerleşmesi gerek
   return (
-    <Img
-      src={staticFile(headUrl)}
+    <div
       style={{
         position: "absolute",
         left: 0,
         top: 0,
         width: "100%",
         height: "auto",
-        // Perspektif 3D rotasyon için
         transformStyle: "preserve-3d",
         perspective: "800px",
-        // Tüm hareketler birleşik
         transform: `
           translateY(${bobY}px)
           scale(${scale})
@@ -758,10 +791,112 @@ const DetachedHeadLayer: React.FC<DetachedHeadLayerProps> = ({
           rotateX(${rotX}deg)
           rotateZ(${rotZ}deg)
         `,
-        transformOrigin: "center 75%",  // boyun bölgesi pivot
+        transformOrigin: "center 75%",
         filter: "drop-shadow(0 14px 22px rgba(0,0,0,0.5))",
-        objectFit: "cover",
       }}
-    />
+    >
+      <Img
+        src={staticFile(headUrl)}
+        style={{ width: "100%", height: "auto", objectFit: "cover", display: "block" }}
+      />
+      {/* OVERLAY'LER head içinde — kafa dönerken birlikte döner */}
+      {mouthOverlay}
+      {faceOverlay}
+    </div>
+  );
+};
+
+
+// =============================================================================
+// MouthOverlay — Viseme-aware mouth shapes (head içinde renderlanır)
+// =============================================================================
+
+interface MouthOverlayProps {
+  mouthBox: BBox;
+  mouthOpenness: number;
+  mouthWidth: number;
+  lipPress: number;
+  teethVisible: number;
+  /** Head image içindeki Y koordinatına çevirme oranı. Head image karakter PNG'sinin
+   * ÜST KISMI olduğu için mouth_box.y / cut_ratio gibi normalize edilmeli.
+   * Genelde 1.0 yeterli — head cut'ı mouth + chin'i içerecek şekilde yapıldığında. */
+  yScale?: number;
+}
+
+const MouthOverlay: React.FC<MouthOverlayProps> = ({
+  mouthBox, mouthOpenness, mouthWidth, lipPress, teethVisible, yScale = 1.0,
+}) => {
+  const mx = mouthBox.x * 100;
+  // Head image karakter PNG'nin üst kısmı — mouth_box.y orijinalde PNG'nin %'si
+  // Head image içindeki pozisyon: mouth.y / cut_ratio ≈ mouth.y / 0.7
+  // Pratikte cut_ratio ~ 0.7, mouth.y ~ 0.55-0.65 → head içinde y ≈ 0.78-0.92
+  // yScale ile fine-tune yapabiliriz
+  const my = (mouthBox.y / yScale) * 100;
+  const mw = mouthBox.w * 100;
+  const mh = (mouthBox.h / yScale) * 100;
+
+  const widthPct = mouthWidth * 95;
+  const heightPct = mouthOpenness * 60;
+  const leftOffset = (100 - widthPct) / 2;
+  const topOffset = 50 - heightPct / 2;
+
+  return (
+    <div style={{
+      position: "absolute",
+      left: `${mx}%`,
+      top: `${my}%`,
+      width: `${mw}%`,
+      height: `${mh}%`,
+      pointerEvents: "none",
+    }}>
+      {/* Ağız oyuğu (siyah oval) */}
+      <div style={{
+        position: "absolute",
+        left: `${leftOffset}%`,
+        top: `${topOffset}%`,
+        width: `${widthPct}%`,
+        height: `${heightPct}%`,
+        background: "#2a0808",
+        borderRadius: "50% / 60%",
+        boxShadow: "inset 0 -4px 8px rgba(0,0,0,0.5), 0 0 6px rgba(0,0,0,0.4)",
+        transition: "all 30ms linear",
+      }}>
+        {teethVisible > 0.15 && heightPct > 8 && (
+          <div style={{
+            position: "absolute",
+            left: "8%",
+            top: "10%",
+            width: "84%",
+            height: `${teethVisible * 35}%`,
+            background: `rgba(255, 248, 220, ${0.5 + teethVisible * 0.5})`,
+            borderRadius: "20%",
+          }} />
+        )}
+        {mouthOpenness > 0.45 && heightPct > 15 && (
+          <div style={{
+            position: "absolute",
+            left: "28%",
+            bottom: "8%",
+            width: "44%",
+            height: "32%",
+            background: "#7a2020",
+            borderRadius: "60% 60% 40% 40%",
+            opacity: 0.75,
+          }} />
+        )}
+      </div>
+      {lipPress > 0.5 && (
+        <div style={{
+          position: "absolute",
+          left: `${leftOffset - 2}%`,
+          top: `${topOffset - 3}%`,
+          width: `${widthPct + 4}%`,
+          height: "8%",
+          background: "rgba(180, 80, 70, 0.6)",
+          borderRadius: "50%",
+          filter: "blur(1px)",
+        }} />
+      )}
+    </div>
   );
 };

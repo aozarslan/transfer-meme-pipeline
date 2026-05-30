@@ -151,9 +151,20 @@ export default function CharacterEditPage({ params }: { params: Promise<{ id: st
             onMouthChange={setMouth}
             previewLipsync={previewLipsync}
           />
-          <div className="mt-2 text-xs text-[var(--color-text-muted)] flex items-center gap-1.5">
-            <MousePointer2 className="w-3 h-3" />
-            Ağız kutusunu görsel üzerinde sürükle, ya da slider'larla ayarla.
+          <div className="mt-2 flex items-center justify-between flex-wrap gap-2">
+            <div className="text-xs text-[var(--color-text-muted)] flex items-center gap-1.5">
+              <MousePointer2 className="w-3 h-3" />
+              Kutu İÇİNE bas → taşı. DIŞINA bas → yeni kutu çiz.
+            </div>
+            {character.has_image && (
+              <AutoDetectButton
+                characterId={charId}
+                onUpdated={(c) => {
+                  setCharacter(c);
+                  if (c.mouth_box) setMouth(c.mouth_box);
+                }}
+              />
+            )}
           </div>
         </div>
 
@@ -478,6 +489,48 @@ function charIdFromCharacter(c: Character): number {
 }
 
 // --- Voice preview button (header'da) ---
+// --- Otomatik mouth tespit butonu (GPT-4o Vision) ---
+function AutoDetectButton({
+  characterId,
+  onUpdated,
+}: {
+  characterId: number;
+  onUpdated: (c: Character) => void;
+}) {
+  const [detecting, setDetecting] = useState(false);
+
+  const detect = async () => {
+    setDetecting(true);
+    try {
+      // Önce face_parts dene (daha kapsamlı: eyes + brows + mouth)
+      let updated: Character;
+      try {
+        updated = await api.characters.detectFaceParts(characterId);
+      } catch {
+        // Fallback sadece mouth
+        updated = await api.characters.detectMouth(characterId);
+      }
+      onUpdated(updated);
+    } catch (e) {
+      alert("Otomatik tespit başarısız: " + (e as Error).message);
+    } finally {
+      setDetecting(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={detect}
+      disabled={detecting}
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 text-xs font-semibold disabled:opacity-50"
+      title="GPT-4o Vision ile ağız + göz + kaşları otomatik bul"
+    >
+      <Sparkles className={detecting ? "w-3.5 h-3.5 spin" : "w-3.5 h-3.5"} />
+      {detecting ? "Tespit ediliyor..." : "🎯 Otomatik tespit"}
+    </button>
+  );
+}
+
 function VoicePreviewButton({ characterId }: { characterId: number }) {
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -587,7 +640,12 @@ function ImageBox({
   previewLipsync: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState<null | { startX: number; startY: number }>(null);
+  // mode: "draw" yeni kutu çiziyor / "move" mevcut kutuyu taşıyor
+  const [dragging, setDragging] = useState<
+    | null
+    | { mode: "draw"; startX: number; startY: number }
+    | { mode: "move"; offsetX: number; offsetY: number }
+  >(null);
   const [lipFrame, setLipFrame] = useState(0);
 
   // Sin-wave mouth animation for preview
@@ -602,7 +660,14 @@ function ImageBox({
     if (!rect) return;
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
-    setDragging({ startX: x, startY: y });
+    // Mevcut kutunun İÇİNE tıkladıysa MOVE mode (kutuyu taşı)
+    const insideBox = x >= mouth.x && x <= mouth.x + mouth.w && y >= mouth.y && y <= mouth.y + mouth.h;
+    if (insideBox) {
+      setDragging({ mode: "move", offsetX: x - mouth.x, offsetY: y - mouth.y });
+    } else {
+      // Yeni kutu çiz
+      setDragging({ mode: "draw", startX: x, startY: y });
+    }
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -611,12 +676,23 @@ function ImageBox({
     if (!rect) return;
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
-    onMouthChange({
-      x: Math.min(dragging.startX, x),
-      y: Math.min(dragging.startY, y),
-      w: Math.max(0.02, Math.abs(x - dragging.startX)),
-      h: Math.max(0.02, Math.abs(y - dragging.startY)),
-    });
+    if (dragging.mode === "move") {
+      // Kutuyu taşı (boyutu koru)
+      onMouthChange({
+        x: Math.max(0, Math.min(1 - mouth.w, x - dragging.offsetX)),
+        y: Math.max(0, Math.min(1 - mouth.h, y - dragging.offsetY)),
+        w: mouth.w,
+        h: mouth.h,
+      });
+    } else {
+      // Yeni kutu çiz
+      onMouthChange({
+        x: Math.min(dragging.startX, x),
+        y: Math.min(dragging.startY, y),
+        w: Math.max(0.02, Math.abs(x - dragging.startX)),
+        h: Math.max(0.02, Math.abs(y - dragging.startY)),
+      });
+    }
   };
 
   const handleMouseUp = () => setDragging(null);
@@ -643,7 +719,9 @@ function ImageBox({
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-      className="relative rounded-xl overflow-hidden bg-black select-none cursor-crosshair"
+      className={`relative rounded-xl overflow-hidden bg-black select-none ${
+        dragging?.mode === "move" ? "cursor-grabbing" : "cursor-crosshair"
+      }`}
       style={{ aspectRatio: "1 / 1" }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}

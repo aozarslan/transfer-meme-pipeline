@@ -466,6 +466,10 @@ export const api = {
       }>(`/characters/suggest?days=${days}`, { method: "POST" }),
     generateImage: (id: number) =>
       request<Character>(`/characters/${id}/generate`, { method: "POST" }),
+    detectFaceParts: (id: number) =>
+      request<Character>(`/characters/${id}/detect-face-parts`, { method: "POST" }),
+    detectMouth: (id: number) =>
+      request<Character>(`/characters/${id}/detect-mouth`, { method: "POST" }),
     generateMissing: () =>
       request<{ status: string; total?: number }>(`/character-batch/generate-missing`, { method: "POST" }),
     batchStatus: () =>
