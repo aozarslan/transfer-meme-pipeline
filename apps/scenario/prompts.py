@@ -352,6 +352,19 @@ facepalm, laugh + YENİ: head_turn, wave, shoulder_shake, throw, sit_down, stand
 - Her 2 sahnede bir TWIST/sürpriz olmalı
 - Son sahne hareket içinde bitir, statik kafa konuşmasıyla DEĞİL
 
+## YÜRÜME ZORUNLULUĞU — KARAKTER DURMASIN
+ÇOK ÖNEMLİ: Rick & Morty mantığı. Karakter sahne boyunca AYNI YERDE STATİK DURMASIN.
+- **En az 3 sahnede `action: "yuruyor"`** olmalı (sahne içinde pozisyon değişir)
+- "yuruyor" = karakter sahne sol→sağ veya sağ→sol yürüyor (lokasyon içinde)
+- "kosuyor" = panik anı, hızlı koşu (drama)
+- Örnek sahne setleri:
+  - Sahne 1: Aziz Yıldırım OFİSTE YÜRÜYOR (kapıdan masaya, action:yuruyor)
+  - Sahne 2: Mourinho STADYUMDA YÜRÜYOR (kenardan ortaya, action:yuruyor)
+  - Sahne 3: Bernardo HAVAALANINDA VALİZLE KOŞUYOR (action:kosuyor)
+  - Sahne 4: 2 karakter SOKAKTA YANYANA YÜRÜYOR (action:yuruyor)
+- Statik aksiyonlar: oturuyor, telefonda, konusuyor — gerekirse ama mahalleli mizah için
+  "yuruyor"u tercih et
+
 ## ÇİZGİ FİLM KARAKTER İFADELERİ
 Karakterler abartılı tepki versin (Family Guy stili):
 - Gözler büyüyor (şaşkın)

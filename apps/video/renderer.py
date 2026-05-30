@@ -292,6 +292,13 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
     scenes = _generate_scene_audio(scenario.scenes or [], remotion_dir)
 
     # Her sahneye karakter resmi + mouth_box + face_parts ekle (varsa)
+    # Kulübün renginden bacak pantolon rengi türet
+    from shared.db.models import Character as _CharModel
+    char_club_map: dict[str, str] = {}
+    for c in session.scalars(select(_CharModel)).all():
+        if c.club and c.club.color_primary:
+            char_club_map[c.name] = c.club.color_primary
+
     for scene in scenes:
         char_name = scene.get("character")
         if char_name and char_name in character_visuals:
@@ -305,6 +312,9 @@ def build_props(scenario: Scenario, session: Session, remotion_dir: Path) -> dic
                 scene["character_mouth_box"] = cv["mouth_box"]
             if cv.get("face_parts"):
                 scene["character_face_parts"] = cv["face_parts"]
+        # Walk cycle için pantolon rengi
+        if char_name in char_club_map:
+            scene["character_pants_color"] = char_club_map[char_name]
     total_ms = sum(s.get("duration_ms", 0) for s in scenes)
 
     # Kulüp müziği var mı? (kullanıcının public/music/<slug>.mp3 koyması bekleniyor)

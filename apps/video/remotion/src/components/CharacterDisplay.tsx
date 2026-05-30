@@ -38,6 +38,8 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
         slideIn={slideIn}
         durationFrames={durationFrames}
         glowColor={glowColor}
+        action={scene.action}
+        pantsColor={scene.character_pants_color}
       />
     );
   }

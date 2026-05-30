@@ -14,6 +14,7 @@ import { interpolate, useCurrentFrame, useVideoConfig, spring, Img, staticFile, 
 import type { Gesture, WordBoundary } from "../types";
 import { getActiveViseme, getVisemeShape } from "../lib/visemes";
 import { ArmOverlayPair, type ArmPose } from "./ArmPoses";
+import { LegsLayer, type WalkPose } from "./LegsLayer";
 
 type BBox = { x: number; y: number; w: number; h: number };
 
@@ -70,6 +71,10 @@ export interface CharacterPhotoProps {
   durationFrames?: number;
   /** Glow halo rengi (kulüp rengi) */
   glowColor?: string;
+  /** Karakter eylemi — "yuruyor" ise walk cycle aktif */
+  action?: string;
+  /** Pantolon rengi (walk cycle bacakları için) */
+  pantsColor?: string;
 }
 
 export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
@@ -86,6 +91,8 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   slideIn = "none",
   durationFrames = 150,
   glowColor = "#fbbf24",
+  action,
+  pantsColor = "#2c3e50",
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -234,13 +241,30 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   const mw = mouthBox.w * 100;
   const mh = mouthBox.h * 100;
 
+  // --- WALK CYCLE: action="yürüyor" ise karakter sahne içinde A→B yürür ---
+  const isWalking = action === "yuruyor" || action === "kosuyor" || action === "walking";
+  const walkPose: WalkPose = action === "kosuyor" ? "running" : isWalking ? "walking" : "idle";
+  // Yön: emotion'a göre (hararetli/sinirli → sağa hızlı, sakin → sola)
+  const walkDirection: "left" | "right" = emotion === "hüzünlü" || emotion === "alaycı" ? "left" : "right";
+  // Horizontal travel: sahne boyunca -25% → +25% (sahnenin %50'si)
+  const walkTravelProgress = isWalking
+    ? interpolate(frame, [12, durationFrames - 5], [0, 1], { extrapolateRight: "clamp" })
+    : 0;
+  const walkStartX = walkDirection === "right" ? -25 : 25;
+  const walkEndX = walkDirection === "right" ? 25 : -25;
+  const walkTranslateX = isWalking
+    ? interpolate(walkTravelProgress, [0, 1], [walkStartX, walkEndX])
+    : 0;
+  // Walking sırasında subtle vertical bounce (her adımda 4px aşağı/yukarı)
+  const walkBounceY = isWalking ? Math.abs(Math.sin(frame * 0.35)) * 4 - 2 : 0;
+
   return (
     <div style={{
       position: "relative",
       width: "100%",
       height: "100%",
       opacity: entryOpacity,
-      transform: `translateX(${slideOffset}px) translateY(${footstepBob}px) rotate(${walkTilt}deg)`,
+      transform: `translateX(${slideOffset + walkTranslateX * 4}px) translateY(${footstepBob + walkBounceY}px) rotate(${walkTilt}deg)`,
     }}>
       {/* Glow halo arkada — kulüp rengi nefes alıyor */}
       <AbsoluteFill style={{
@@ -263,6 +287,15 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
         {/* MULTI-LAYER MODE: head + body bağımsız katmanlar (Rick & Morty tarzı) */}
         {headUrl && bodyUrl ? (
           <>
+            {/* LEGS — walk cycle (yürürken bacaklar alternatif kalkar) */}
+            {isWalking && (
+              <LegsLayer
+                pose={walkPose}
+                direction={walkDirection}
+                pantsColor={pantsColor}
+                speed={action === "kosuyor" ? 1.5 : 1.0}
+              />
+            )}
             {/* BODY — alt katman: nefes alıyor + hafif sway */}
             <BodyLayer
               bodyUrl={bodyUrl}

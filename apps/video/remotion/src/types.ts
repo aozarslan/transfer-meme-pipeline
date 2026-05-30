@@ -58,8 +58,6 @@ export type Scene = {
   audio_amplitudes?: number[];
   /** Sahne tipi (act structure). LLM doldurur, kamera+SFX bunu kullanır. */
   scene_type?: "intro" | "build" | "climax" | "twist" | "outro";
-  /** Fiziksel aksiyon + visual gag notu (LLM'den) — VisualGagVFX bunu okur */
-  visual_note?: string;
   /** Karakter gerçek resmi varsa (publicDir altında relatif path) */
   character_image_url?: string;
   /** Karakter PNG'sinin kafa katmanı (head split) */
@@ -86,6 +84,8 @@ export type Scene = {
   action?: Action;
   prop?: string;
   camera?: Camera;
+  /** Walk cycle için pantolon rengi (kulüpten gelir) */
+  character_pants_color?: string;
 };
 
 export type ScenarioProps = {
