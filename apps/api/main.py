@@ -2124,6 +2124,50 @@ def character_scene_history(character_id: int, limit: int = Query(20, le=100)) -
         }
 
 
+@app.post("/api/characters/{character_id}/generate-expressions")
+def character_generate_expressions(character_id: int, background: BackgroundTasks) -> dict:
+    """Karakter için 3 yüz ifadesi üret (angry, shocked, happy). Background."""
+    def _gen() -> None:
+        from apps.visual.expression_bank import generate_all_expressions_for_character
+        with session_scope() as s:
+            c = s.get(Character, character_id)
+            if not c or not c.image_url:
+                return
+            try:
+                exprs = generate_all_expressions_for_character(c)
+                c.expressions = exprs
+                log.info(f"[green]✓ #{c.id} {c.name}: 3 ifade üretildi[/]")
+            except Exception as exc:
+                log.warning(f"Expression üretim hata: {exc}")
+
+    background.add_task(_gen)
+    return {"status": "started", "character_id": character_id}
+
+
+@app.post("/api/character-batch/generate-expressions-all")
+def batch_generate_expressions_endpoint(
+    background: BackgroundTasks, limit: int = Query(30, le=50)
+) -> dict:
+    """Tüm görseli olan + expressions yok olan karakterler için ifade üret."""
+    def _run() -> None:
+        from apps.visual.expression_bank import batch_generate_expressions
+        try:
+            batch_generate_expressions(limit=limit)
+        except Exception as exc:
+            log.warning(f"Bulk expression hata: {exc}")
+
+    background.add_task(_run)
+    return {"status": "started", "limit": limit}
+
+
+@app.post("/api/character-batch/split-images-all")
+def batch_split_images_endpoint() -> dict:
+    """Tüm karakterlerin head+body split'ini üret."""
+    from apps.visual.character_split import batch_split_all_characters
+    count = batch_split_all_characters()
+    return {"status": "ok", "split_count": count}
+
+
 @app.post("/api/characters/{character_id}/detect-face-parts")
 def character_detect_face_parts(character_id: int) -> CharacterOut:
     """Karakter için yüz parçalarını GPT-4o vision ile tespit + kaydet.
