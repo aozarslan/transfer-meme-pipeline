@@ -45,10 +45,10 @@ export const SplitTelephone: React.FC<SplitTelephoneProps> = ({
       <svg width="0" height="0" style={{ position: "absolute" }}>
         <defs>
           <clipPath id="upperHalf" clipPathUnits="objectBoundingBox">
-            <polygon points="0,0 1,0 1,0.42 0,0.58" />
+            <polygon points="0,0 1,0 1,0.52 0,0.48" />
           </clipPath>
           <clipPath id="lowerHalf" clipPathUnits="objectBoundingBox">
-            <polygon points="0,0.58 1,0.42 1,1 0,1" />
+            <polygon points="0,0.48 1,0.52 1,1 0,1" />
           </clipPath>
         </defs>
       </svg>
@@ -68,10 +68,10 @@ export const SplitTelephone: React.FC<SplitTelephoneProps> = ({
             <Img
               src={staticFile(listenerImageUrl)}
               style={{
-                width: "60%",
-                height: "70%",
-                objectFit: "contain",
-                transform: `translateY(${listenerBob}px) scale(0.85)`,
+                width: "85%",
+                height: "95%",
+                objectFit: "cover",
+                transform: `translateY(${listenerBob}px)`,
                 filter: "drop-shadow(0 8px 16px rgba(0,0,0,0.6))",
               }}
             />

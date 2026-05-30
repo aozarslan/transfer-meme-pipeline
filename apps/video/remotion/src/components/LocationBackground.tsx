@@ -38,71 +38,206 @@ const OfisBg: React.FC<{ accent?: string }> = ({ accent = "#fbbf24" }) => (
   <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
     <defs>
       <linearGradient id="ofis-grad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#0f172a" />
-        <stop offset="100%" stopColor="#1e293b" />
+        <stop offset="0%" stopColor="#1a253a" />
+        <stop offset="100%" stopColor="#2a3447" />
+      </linearGradient>
+      <linearGradient id="ofis-wood" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#5b3e2b" />
+        <stop offset="100%" stopColor="#3a281b" />
       </linearGradient>
     </defs>
     <rect width="100%" height="100%" fill="url(#ofis-grad)" />
-    {/* Pencereler — şehir manzarası */}
-    <g opacity="0.18">
-      {Array.from({ length: 18 }).map((_, i) => (
-        <rect
-          key={i}
-          x={60 + (i % 6) * 165}
-          y={400 + Math.floor(i / 6) * 220}
-          width={120}
-          height={150}
-          fill={accent}
-          rx={6}
-        />
+
+    {/* Sol duvar: kitap raf + dosyalar */}
+    <g transform="translate(40, 250)">
+      <rect width="200" height="700" fill="#3d2818" rx="6" />
+      {/* Raflar */}
+      {[0, 1, 2, 3].map(i => (
+        <g key={i}>
+          <rect x="10" y={i * 175 + 10} width="180" height="8" fill="#5b3e2b" />
+          {/* Kitaplar */}
+          {[0, 1, 2, 3, 4, 5].map(j => (
+            <rect
+              key={j}
+              x={20 + j * 28}
+              y={i * 175 + 25}
+              width={22}
+              height={120}
+              fill={["#a83232", "#3261a8", "#3a8a32", "#a87f32", "#7a32a8", "#a83278"][j % 6]}
+              opacity="0.85"
+            />
+          ))}
+        </g>
       ))}
     </g>
-    {/* Masa silueti — alt kısım */}
-    <rect x="0" y={H - 480} width={W} height={480} fill="#1a1f2e" />
-    <rect x="0" y={H - 500} width={W} height={20} fill={accent} opacity="0.4" />
-    {/* Kahve fincanı */}
+
+    {/* Sağ duvar: Çerçeveli portre + kupa */}
+    <g transform={`translate(${W - 280}, 240)`}>
+      {/* Şampiyonluk kupası raf */}
+      <rect width="240" height="20" fill="#5b3e2b" />
+      {/* Kupa */}
+      <g transform="translate(50, -120)">
+        <path d="M30,0 L110,0 L100,80 Q100,120 70,120 Q40,120 40,80 Z" fill={accent} stroke="#806020" strokeWidth="3" />
+        <rect x="50" y="115" width="40" height="25" fill={accent} />
+        <rect x="30" y="135" width="80" height="15" fill="#806020" />
+        {/* Kulplar */}
+        <path d="M30,15 Q5,15 5,40 Q5,65 30,65" stroke={accent} strokeWidth="6" fill="none" />
+        <path d="M110,15 Q135,15 135,40 Q135,65 110,65" stroke={accent} strokeWidth="6" fill="none" />
+      </g>
+      {/* Çerçeveli foto */}
+      <g transform="translate(140, -130)">
+        <rect width="100" height="130" fill="#1a1208" />
+        <rect x="6" y="6" width="88" height="118" fill="#2a3a55" />
+        {/* Stilize spor sahnesi */}
+        <circle cx="50" cy="60" r="22" fill="#fff" opacity="0.6" />
+        <circle cx="50" cy="60" r="14" fill="#1a253a" />
+      </g>
+    </g>
+
+    {/* Masa — alt kısım */}
+    <rect x="0" y={H - 480} width={W} height={480} fill="url(#ofis-wood)" />
+    <rect x="0" y={H - 500} width={W} height={20} fill={accent} opacity="0.5" />
+    {/* Masa parlak refleksi */}
+    <rect x="0" y={H - 480} width={W} height={40} fill="#fff" opacity="0.06" />
+
+    {/* Bilgisayar (sol) */}
+    <g transform={`translate(80, ${H - 400})`}>
+      <rect x="-10" y="0" width="240" height="160" fill="#1a1a1f" rx="6" />
+      <rect x="0" y="10" width="220" height="140" fill="#0a2540" rx="2" />
+      <rect x="10" y="20" width="200" height="6" fill={accent} opacity="0.8" />
+      <rect x="10" y="35" width="160" height="4" fill="#fff" opacity="0.5" />
+      <rect x="10" y="45" width="180" height="4" fill="#fff" opacity="0.4" />
+      <rect x="10" y="55" width="130" height="4" fill="#fff" opacity="0.4" />
+      {/* Stand */}
+      <rect x="100" y="160" width="20" height="20" fill="#1a1a1f" />
+      <rect x="70" y="180" width="80" height="8" fill="#1a1a1f" />
+    </g>
+
+    {/* Kahve fincanı (orta) */}
     <g transform={`translate(${W / 2 - 50}, ${H - 380})`}>
-      <ellipse cx="50" cy="80" rx="50" ry="14" fill="#3a2818" />
-      <path d="M0,80 L0,30 Q0,15 15,15 L85,15 Q100,15 100,30 L100,80 Z" fill="#5a3a25" />
-      <ellipse cx="50" cy="22" rx="35" ry="8" fill="#2a1808" />
-      <path d="M100,40 Q120,40 120,55 Q120,70 100,70" stroke="#5a3a25" strokeWidth="6" fill="none" />
+      <ellipse cx="50" cy="80" rx="50" ry="14" fill="#2a1808" />
+      <path d="M0,80 L0,30 Q0,15 15,15 L85,15 Q100,15 100,30 L100,80 Z" fill="#6b4a2c" />
+      <ellipse cx="50" cy="22" rx="35" ry="8" fill="#3a2010" />
+      <path d="M100,40 Q120,40 120,55 Q120,70 100,70" stroke="#6b4a2c" strokeWidth="6" fill="none" />
+      {/* Buhar */}
+      <path d="M30,15 Q25,5 30,-5 Q35,-15 30,-25" stroke="#fff" strokeWidth="2" fill="none" opacity="0.3" />
+      <path d="M60,15 Q55,5 60,-5 Q65,-15 60,-25" stroke="#fff" strokeWidth="2" fill="none" opacity="0.3" />
+    </g>
+
+    {/* Dosya yığını (sağ) */}
+    <g transform={`translate(${W - 280}, ${H - 360})`}>
+      <rect x="0" y="0" width="160" height="20" fill="#c08040" />
+      <rect x="0" y="22" width="160" height="20" fill="#a07030" />
+      <rect x="0" y="44" width="160" height="20" fill="#c08040" />
+      <rect x="0" y="66" width="160" height="20" fill="#806020" />
+      {/* Etiket */}
+      <rect x="15" y="5" width="40" height="10" fill="#fff" />
+      <rect x="15" y="27" width="40" height="10" fill="#fff" />
+      <rect x="15" y="49" width="40" height="10" fill="#fff" />
     </g>
   </svg>
 );
 
-// === STADYUM — yeşil saha + spot ışıklar ===
+// === STADYUM — yeşil saha + tribün + spot ışıklar ===
 const StadyumBg: React.FC = () => {
   const frame = useCurrentFrame();
   return (
     <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
       <defs>
-        <radialGradient id="stad-grad" cx="0.5" cy="0.3" r="0.9">
-          <stop offset="0%" stopColor="#1a4d2e" />
-          <stop offset="60%" stopColor="#0a1f12" />
-          <stop offset="100%" stopColor="#000" />
+        <radialGradient id="stad-grad" cx="0.5" cy="0.4" r="0.9">
+          <stop offset="0%" stopColor="#2a6b3e" />
+          <stop offset="40%" stopColor="#1a4d2e" />
+          <stop offset="100%" stopColor="#0a1f12" />
         </radialGradient>
+        <linearGradient id="stad-stand" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1a253a" />
+          <stop offset="100%" stopColor="#0a1525" />
+        </linearGradient>
       </defs>
       <rect width="100%" height="100%" fill="url(#stad-grad)" />
-      {/* Saha çizgileri (perspektif) */}
-      <g opacity="0.4" stroke="#fff" strokeWidth="3" fill="none">
-        <path d={`M${W * 0.15},${H * 0.95} L${W * 0.45},${H * 0.5}`} />
-        <path d={`M${W * 0.85},${H * 0.95} L${W * 0.55},${H * 0.5}`} />
-        <path d={`M0,${H * 0.5} L${W},${H * 0.5}`} opacity="0.5" />
+
+      {/* Üst tribün — koyu sıralar */}
+      <rect x="0" y="0" width={W} height={H * 0.42} fill="url(#stad-stand)" />
+
+      {/* Tribün seyirci silüetleri — 3 sıra noktalar */}
+      <g opacity="0.6">
+        {[0.08, 0.18, 0.28].map((rowY, rowIdx) => (
+          <g key={rowIdx}>
+            {Array.from({ length: 36 }).map((_, i) => {
+              // Hafif renk varyasyon (kırmızı/sarı seyirciler)
+              const colors = ["#a83232", "#fbbf24", "#3261a8", "#a83232", "#3a8a32", "#fbbf24"];
+              const colorIdx = (i + rowIdx * 7) % colors.length;
+              return (
+                <circle
+                  key={i}
+                  cx={30 + i * (W / 36)}
+                  cy={H * rowY + (i % 3) * 6}
+                  r="11"
+                  fill={colors[colorIdx]}
+                  opacity={0.4 + (i % 3) * 0.2}
+                />
+              );
+            })}
+          </g>
+        ))}
       </g>
-      {/* Spot ışıklar — animasyonlu */}
+
+      {/* Skor tabelası — sağ üst */}
+      <g transform={`translate(${W - 280}, 240)`}>
+        <rect width="220" height="100" fill="#1a1a1a" stroke="#fbbf24" strokeWidth="3" rx="8" />
+        <text x="20" y="50" fill="#fbbf24" fontSize="38" fontWeight="900" fontFamily="monospace">FB</text>
+        <text x="90" y="50" fill="#fff" fontSize="44" fontWeight="900" fontFamily="monospace">2-1</text>
+        <text x="180" y="50" fill="#a83232" fontSize="38" fontWeight="900" fontFamily="monospace">GS</text>
+        <rect x="20" y="65" width="180" height="20" fill="#fbbf24" opacity="0.6" />
+        <text x="40" y="81" fill="#000" fontSize="14" fontWeight="bold">CANLI</text>
+      </g>
+
+      {/* Saha çizgileri (perspektif) */}
+      <g opacity="0.55" stroke="#fff" strokeWidth="4" fill="none">
+        <path d={`M${W * 0.12},${H * 0.98} L${W * 0.4},${H * 0.45}`} />
+        <path d={`M${W * 0.88},${H * 0.98} L${W * 0.6},${H * 0.45}`} />
+        <path d={`M${W * 0.0},${H * 0.55} L${W},${H * 0.55}`} opacity="0.5" />
+        <path d={`M${W * 0.0},${H * 0.75} L${W},${H * 0.75}`} opacity="0.4" />
+        {/* Penaltı yarım daire */}
+        <path d={`M ${W * 0.35},${H * 0.55} Q ${W * 0.5},${H * 0.65} ${W * 0.65},${H * 0.55}`} opacity="0.6" />
+      </g>
+
+      {/* Çim çizgi gölgeleri */}
+      <g opacity="0.15">
+        {[0.55, 0.65, 0.75, 0.85, 0.95].map((y, i) => (
+          <rect key={i} x="0" y={H * y} width={W} height="2" fill="#fff" />
+        ))}
+      </g>
+
+      {/* Spot ışıklar — animasyonlu (3 ışık) */}
       {[0.2, 0.5, 0.8].map((x, i) => {
-        const flicker = 0.6 + 0.4 * Math.sin((frame + i * 15) / 8);
+        const flicker = 0.7 + 0.3 * Math.sin((frame + i * 15) / 8);
         return (
           <g key={i}>
-            <circle cx={W * x} cy={H * 0.12} r="40" fill="#fffacd" opacity={flicker * 0.4} />
+            {/* Işık halkası */}
+            <circle cx={W * x} cy={H * 0.06} r="50" fill="#fffacd" opacity={flicker * 0.5} />
+            <circle cx={W * x} cy={H * 0.06} r="25" fill="#fff" opacity={flicker * 0.8} />
+            {/* Işık huzmesi */}
             <path
-              d={`M${W * x},${H * 0.12} L${W * (x - 0.15)},${H * 0.6} L${W * (x + 0.15)},${H * 0.6} Z`}
+              d={`M${W * x},${H * 0.08} L${W * (x - 0.18)},${H * 0.7} L${W * (x + 0.18)},${H * 0.7} Z`}
               fill="#fffacd"
-              opacity={flicker * 0.08}
+              opacity={flicker * 0.12}
             />
           </g>
         );
       })}
+
+      {/* Kale (sahnenin dibinde) */}
+      <g transform={`translate(${W * 0.4}, ${H * 0.48})`} opacity="0.7">
+        <rect width={W * 0.2} height="6" fill="#fff" />
+        <rect x="0" y="0" width="6" height="60" fill="#fff" />
+        <rect x={W * 0.2 - 6} y="0" width="6" height="60" fill="#fff" />
+        {/* File desen */}
+        <g stroke="#fff" strokeWidth="1" opacity="0.6">
+          {[15, 30, 45].map(y => <line key={y} x1="6" x2={W * 0.2 - 6} y1={y} y2={y} />)}
+          {[40, 80, 120, 160].map(x => <line key={x} x1={x} x2={x} y1="6" y2="60" />)}
+        </g>
+      </g>
     </svg>
   );
 };
@@ -237,32 +372,93 @@ const EvBg: React.FC = () => (
   </svg>
 );
 
-// === RESTORAN ===
+// === RESTORAN — sıcak ışık + ahşap + sofra + diğer masalar ===
 const RestoranBg: React.FC = () => (
   <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
     <defs>
       <linearGradient id="res-grad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#1c1917" />
-        <stop offset="100%" stopColor="#451a03" />
+        <stop offset="0%" stopColor="#2a1810" />
+        <stop offset="50%" stopColor="#3a2818" />
+        <stop offset="100%" stopColor="#5a3525" />
+      </linearGradient>
+      <linearGradient id="res-wood" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#7c4a2a" />
+        <stop offset="100%" stopColor="#5a3525" />
       </linearGradient>
     </defs>
     <rect width="100%" height="100%" fill="url(#res-grad)" />
-    {/* Avize ışıkları */}
+
+    {/* Arka duvar: tuğla desen */}
+    <g opacity="0.18">
+      {Array.from({ length: 8 }).map((_, row) =>
+        Array.from({ length: 10 }).map((_, col) => (
+          <rect
+            key={`${row}-${col}`}
+            x={col * 110 + (row % 2 === 0 ? 0 : 55)}
+            y={row * 60}
+            width="100"
+            height="50"
+            fill="none"
+            stroke="#7c2d12"
+            strokeWidth="2"
+          />
+        ))
+      )}
+    </g>
+
+    {/* Avize ışıkları — 3 büyük lamba */}
     {[0.25, 0.5, 0.75].map((x, i) => (
       <g key={i}>
-        <circle cx={W * x} cy={H * 0.18} r="80" fill="#fde047" opacity="0.4" />
-        <circle cx={W * x} cy={H * 0.18} r="30" fill="#fef9c3" />
         <line x1={W * x} y1="0" x2={W * x} y2={H * 0.13} stroke="#78350f" strokeWidth="3" />
+        <ellipse cx={W * x} cy={H * 0.18} rx="35" ry="30" fill="#5a3525" />
+        <ellipse cx={W * x} cy={H * 0.20} rx="30" ry="25" fill="#fef9c3" />
+        {/* Işık halesi */}
+        <circle cx={W * x} cy={H * 0.18} r="100" fill="#fde047" opacity="0.18" />
+        <circle cx={W * x} cy={H * 0.18} r="50" fill="#fef9c3" opacity="0.4" />
       </g>
     ))}
-    {/* Masa */}
-    <ellipse cx={W / 2} cy={H * 0.78} rx={W * 0.45} ry="80" fill="#7c2d12" />
-    <ellipse cx={W / 2} cy={H * 0.77} rx={W * 0.43} ry="60" fill="#fff7ed" />
+
+    {/* Arka plan: diğer masalar — silüet */}
+    <g opacity="0.45">
+      <ellipse cx={W * 0.18} cy={H * 0.55} rx="120" ry="25" fill="#1a0f08" />
+      <ellipse cx={W * 0.82} cy={H * 0.55} rx="120" ry="25" fill="#1a0f08" />
+      {/* Sandalye silüetleri */}
+      <rect x={W * 0.13} y={H * 0.50} width="20" height="40" fill="#1a0f08" />
+      <rect x={W * 0.86} y={H * 0.50} width="20" height="40" fill="#1a0f08" />
+    </g>
+
+    {/* Ön plan: ana masa — daha büyük, daha ayrıntılı */}
+    <ellipse cx={W / 2} cy={H * 0.92} rx={W * 0.5} ry="100" fill="#2a1810" opacity="0.7" />
+    <ellipse cx={W / 2} cy={H * 0.86} rx={W * 0.5} ry="85" fill="url(#res-wood)" />
+    <ellipse cx={W / 2} cy={H * 0.83} rx={W * 0.46} ry="65" fill="#fff7ed" />
+
+    {/* Sofra: tabak */}
+    <g transform={`translate(${W * 0.25}, ${H * 0.83})`}>
+      <ellipse cx="0" cy="0" rx="65" ry="20" fill="#fff" />
+      <ellipse cx="0" cy="-3" rx="55" ry="14" fill="#f5f0e0" />
+      {/* Yemek */}
+      <ellipse cx="0" cy="-3" rx="30" ry="8" fill="#92400e" />
+    </g>
+
+    {/* Şarap şişesi */}
+    <g transform={`translate(${W * 0.55}, ${H * 0.65})`}>
+      <path d="M-15,0 L-12,40 L-12,180 L12,180 L12,40 L15,0 Z" fill="#1a4d2e" />
+      <rect x="-12" y="0" width="24" height="15" fill="#7f1d1d" />
+      <rect x="-10" y="50" width="20" height="35" fill="#fef9c3" opacity="0.8" />
+    </g>
+
     {/* Şarap kadehi */}
-    <g transform={`translate(${W * 0.7}, ${H * 0.5})`}>
-      <path d="M0,0 Q-30,30 -30,80 Q-30,120 0,140 Q30,120 30,80 Q30,30 0,0 Z" fill="#7f1d1d" opacity="0.8" />
-      <rect x="-3" y="140" width="6" height="60" fill="#94a3b8" />
-      <ellipse cx="0" cy="200" rx="30" ry="6" fill="#94a3b8" />
+    <g transform={`translate(${W * 0.7}, ${H * 0.6})`}>
+      <path d="M0,0 Q-30,30 -30,80 Q-30,120 0,140 Q30,120 30,80 Q30,30 0,0 Z" fill="#7f1d1d" opacity="0.85" />
+      <rect x="-3" y="140" width="6" height="60" fill="#cbd5e1" />
+      <ellipse cx="0" cy="200" rx="30" ry="6" fill="#cbd5e1" />
+    </g>
+
+    {/* Çatal-bıçak */}
+    <g transform={`translate(${W * 0.4}, ${H * 0.87})`} opacity="0.7">
+      <rect x="-30" y="-30" width="3" height="40" fill="#cbd5e1" />
+      <rect x="-32" y="-32" width="7" height="8" fill="#cbd5e1" />
+      <rect x="20" y="-30" width="3" height="40" fill="#cbd5e1" />
     </g>
   </svg>
 );
@@ -322,43 +518,112 @@ const SokakBg: React.FC = () => {
     <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
       <defs>
         <linearGradient id="sok-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0c4a6e" />
-          <stop offset="50%" stopColor="#0e7490" />
+          <stop offset="0%" stopColor="#1a2842" />
+          <stop offset="60%" stopColor="#2a3f5f" />
           <stop offset="100%" stopColor="#1c1917" />
         </linearGradient>
+        <radialGradient id="sok-fog" cx="0.5" cy="0.7" r="0.6">
+          <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.15" />
+          <stop offset="100%" stopColor="transparent" />
+        </radialGradient>
       </defs>
       <rect width="100%" height="100%" fill="url(#sok-grad)" />
-      {/* Binalar */}
-      {[0, 1, 2, 3].map((i) => (
-        <rect
-          key={i}
-          x={i * (W / 4)}
-          y={H * 0.3 - i * 30}
-          width={W / 4}
-          height={H * 0.5 + i * 30}
-          fill={`hsl(${30 + i * 20}, 30%, ${15 + i * 5}%)`}
-        />
-      ))}
-      {/* Sokak lambaları */}
-      {[0.15, 0.5, 0.85].map((x, i) => (
+
+      {/* Uzaktaki binalar (siluet) */}
+      {[
+        { x: 0, w: 140, h: 540, color: "#0f1729" },
+        { x: 140, w: 180, h: 680, color: "#152038" },
+        { x: 320, w: 110, h: 480, color: "#0f1729" },
+        { x: 430, w: 200, h: 620, color: "#152038" },
+        { x: 630, w: 160, h: 580, color: "#0f1729" },
+        { x: 790, w: 220, h: 720, color: "#152038" },
+        { x: 1010, w: 70, h: 460, color: "#0f1729" },
+      ].map((b, i) => (
         <g key={i}>
-          <line x1={W * x} y1={H * 0.55} x2={W * x} y2={H * 0.85} stroke="#1c1917" strokeWidth="6" />
-          <circle cx={W * x} cy={H * 0.55} r="25" fill="#fef9c3" opacity={0.8 + 0.2 * Math.sin((frame + i * 30) / 10)} />
-          <circle cx={W * x} cy={H * 0.55} r="60" fill="#fef9c3" opacity="0.15" />
+          <rect x={b.x} y={H * 0.4 - b.h * 0.3} width={b.w} height={b.h} fill={b.color} />
+          {/* Pencereler */}
+          {Array.from({ length: Math.floor(b.h / 40) }).map((_, row) =>
+            Array.from({ length: Math.floor(b.w / 30) }).map((_, col) => {
+              const isLit = (i + row + col) % 3 === 0;
+              return (
+                <rect
+                  key={`${row}-${col}`}
+                  x={b.x + 8 + col * 30}
+                  y={H * 0.4 - b.h * 0.3 + 20 + row * 40}
+                  width="14"
+                  height="22"
+                  fill={isLit ? "#fde047" : "#1a253a"}
+                  opacity={isLit ? 0.85 : 0.5}
+                />
+              );
+            })
+          )}
         </g>
       ))}
+
+      {/* Sokak lambaları (3 adet) */}
+      {[0.18, 0.5, 0.82].map((x, i) => (
+        <g key={i}>
+          <line x1={W * x} y1={H * 0.5} x2={W * x} y2={H * 0.86} stroke="#1c1917" strokeWidth="8" />
+          {/* Lamba kafa */}
+          <rect x={W * x - 30} y={H * 0.46} width="60" height="20" fill="#1c1917" />
+          <ellipse cx={W * x} cy={H * 0.5} rx="30" ry="20" fill="#fef9c3" opacity={0.85 + 0.15 * Math.sin((frame + i * 30) / 10)} />
+          {/* Işık halesi */}
+          <circle cx={W * x} cy={H * 0.5} r="80" fill="#fef9c3" opacity="0.18" />
+          <ellipse cx={W * x} cy={H * 0.7} rx="120" ry="200" fill="url(#sok-fog)" />
+        </g>
+      ))}
+
       {/* Asfalt */}
-      <rect x="0" y={H * 0.85} width={W} height={H * 0.15} fill="#1c1917" />
-      {/* Yol çizgileri */}
-      {[0, 1, 2, 3].map((i) => (
+      <rect x="0" y={H * 0.86} width={W} height={H * 0.14} fill="#1a1410" />
+      <rect x="0" y={H * 0.86} width={W} height="6" fill="#3a2818" opacity="0.6" />
+
+      {/* Yol çizgileri (orta şerit) */}
+      {[0, 1, 2, 3, 4].map((i) => (
         <rect
           key={i}
-          x={i * (W / 4) + 100}
+          x={i * (W / 5) + 80}
           y={H * 0.93}
-          width="80"
-          height="10"
+          width="120"
+          height="8"
           fill="#fef9c3"
           opacity="0.7"
+        />
+      ))}
+
+      {/* Park edilmiş araba silüetleri */}
+      <g transform={`translate(${W * 0.05}, ${H * 0.78})`} opacity="0.65">
+        <rect x="0" y="20" width="180" height="40" rx="4" fill="#0a0810" />
+        <path d="M30,20 L40,0 L140,0 L160,20 Z" fill="#0a0810" />
+        {/* Pencereler */}
+        <rect x="55" y="5" width="35" height="14" fill="#1a253a" />
+        <rect x="100" y="5" width="35" height="14" fill="#1a253a" />
+        {/* Tekerler */}
+        <circle cx="35" cy="62" r="14" fill="#1c1917" />
+        <circle cx="145" cy="62" r="14" fill="#1c1917" />
+        {/* Far */}
+        <circle cx="175" cy="35" r="4" fill="#fef9c3" />
+      </g>
+
+      <g transform={`translate(${W * 0.7}, ${H * 0.78})`} opacity="0.6">
+        <rect x="0" y="20" width="180" height="40" rx="4" fill="#0a0810" />
+        <path d="M30,20 L40,0 L140,0 L160,20 Z" fill="#0a0810" />
+        <rect x="55" y="5" width="35" height="14" fill="#1a253a" />
+        <rect x="100" y="5" width="35" height="14" fill="#1a253a" />
+        <circle cx="35" cy="62" r="14" fill="#1c1917" />
+        <circle cx="145" cy="62" r="14" fill="#1c1917" />
+      </g>
+
+      {/* Yaya geçidi */}
+      {[0, 1, 2, 3, 4].map((i) => (
+        <rect
+          key={`pg${i}`}
+          x={W * 0.35 + i * 50}
+          y={H * 0.88}
+          width="35"
+          height={H * 0.1}
+          fill="#fef9c3"
+          opacity="0.3"
         />
       ))}
     </svg>

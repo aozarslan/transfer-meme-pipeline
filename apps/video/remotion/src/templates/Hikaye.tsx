@@ -119,6 +119,8 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
             ) : null}
             <HikayeScene
               scene={scene}
+              sceneIdx={idx}
+              totalScenes={props.scenes.length}
               accent={accent}
               durationFrames={dur}
               isLast={isLast}
@@ -153,12 +155,14 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
 
 const HikayeScene: React.FC<{
   scene: Scene;
+  sceneIdx: number;
+  totalScenes: number;
   accent: string;
   durationFrames: number;
   isLast: boolean;
   isPhoneOverlay?: boolean;
   groupListeners?: { url: string; name: string }[];
-}> = ({ scene, accent, durationFrames, isLast, isPhoneOverlay, groupListeners = [] }) => {
+}> = ({ scene, sceneIdx, totalScenes, accent, durationFrames, isLast, isPhoneOverlay, groupListeners = [] }) => {
   const frame = useCurrentFrame();
   const transform = useActionTransform(scene.action);
   const opacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
@@ -191,11 +195,9 @@ const HikayeScene: React.FC<{
     if (scene.camera === "tracking") return interpolate(camProgress, [0, 1], [-30, 30]);
     return 0;
   })();
-  // Emotion bazlı kamera shake + scene_type CLIMAX shake
-  const shakeEmotion = scene.emotion === "hararetli" || scene.emotion === "sinirli" || isClimax;
-  const shakeAmp = isClimax ? 8 : 4;
-  const cameraShakeX = shakeEmotion ? Math.sin(frame * 1.4) * shakeAmp : 0;
-  const cameraShakeY = shakeEmotion ? Math.cos(frame * 1.2) * (shakeAmp * 0.75) : 0;
+  // Kamera shake KAPALI — kullanıcı isteği üzerine ekran sallanması yok
+  const cameraShakeX = 0;
+  const cameraShakeY = 0;
   // İlk sahne entry: hafif zoom out (drama)
   const entryZoom = interpolate(frame, [0, 6], [1.08, 1.0], { extrapolateRight: "clamp" });
   // Twist anı için saturate/vignette
@@ -251,53 +253,117 @@ const HikayeScene: React.FC<{
         <ReactionFlash triggerFrame={5} variant="shock" />
       )}
 
-      {/* Karakter — pose preset + action transform.
-          Telefon overlay'inde ALT YARI'da, küçük boyutta görünür */}
-      <AbsoluteFill
-        style={{
-          justifyContent: isPhoneOverlay ? "flex-end" : "center",
-          alignItems: "center",
-          zIndex: 5,
-          paddingBottom: isPhoneOverlay ? "8%" : 0,
-        }}
-      >
-        {(() => {
-          const pose = getPosePreset({
-            emotion: scene.emotion,
-            action: scene.action,
-            gesture: scene.gesture,
-            location: scene.location || undefined,
-          });
-          const combinedTransform = `${transform} ${poseTransform(pose)}`.trim();
-          return (
-            <div
-              style={{
-                width: isPhoneOverlay ? "55%" : "70%",
-                height: isPhoneOverlay ? "42%" : "55%",
-                position: "relative",
-                transform: combinedTransform,
-                transformOrigin: pose.transformOrigin || "center center",
-                transition: "transform 80ms ease-out",
-                filter: pose.filter,
-              }}
-            >
-              <CharacterDisplay
-                scene={scene}
-                active
-                slideIn={pickSlideIn(scene)}
-                durationFrames={durationFrames}
-                glowColor={accent}
-              />
-            </div>
-          );
-        })()}
-      </AbsoluteFill>
+      {/* Karakter — pose preset + action transform + sinematik kompozisyon.
+          KADEMELI GIRIS: ilk 8 frame sadece BG (establishing shot),
+          sonra karakter slide-in. Pozisyon sahne index'ine göre çeşitlenir. */}
+      {(() => {
+        // SAHNE KOMPOZISYONU — index'e göre karakter pozisyonu çeşitlenir
+        // Klasik kısa film: farklı planlar (sol/orta/sağ) — AbsoluteFill flexDirection:row
+        // → justifyContent yatay, alignItems dikey
+        const composition = (() => {
+          if (isPhoneOverlay) return { justify: "center", align: "flex-end" };
+          if (sceneIdx === totalScenes - 1) return { justify: "center", align: "center" }; // outro merkez
+          const mod = sceneIdx % 4;
+          if (mod === 0) return { justify: "flex-start", align: "center" };  // SOL
+          if (mod === 1) return { justify: "center", align: "center" };       // ORTA
+          if (mod === 2) return { justify: "flex-end", align: "center" };     // SAĞ
+          return { justify: "center", align: "center" };                       // ORTA
+        })();
+        // Establishing shot: ilk 8 frame karakter görünmez (sadece BG)
+        const charOpacity = interpolate(frame, [6, 16], [0, 1], { extrapolateRight: "clamp" });
+        // Slide-in direction: pozisyona göre (sağ → sağdan gelir, sol → soldan gelir)
+        const slideStart =
+          composition.justify === "flex-start" ? -200 :
+          composition.justify === "flex-end" ? 200 : 0;
+        const slideX = interpolate(frame, [6, 18], [slideStart, 0], { extrapolateRight: "clamp" });
+        // Sol/sağ pozisyonda kenar paddingi (karakter ekranda kalsın)
+        const sidePadding = composition.justify !== "center" ? "5%" : 0;
+        return (
+          <AbsoluteFill
+            style={{
+              justifyContent: composition.justify as React.CSSProperties["justifyContent"],
+              alignItems: composition.align as React.CSSProperties["alignItems"],
+              zIndex: 5,
+              paddingBottom: isPhoneOverlay ? "8%" : 0,
+              paddingLeft: sidePadding,
+              paddingRight: sidePadding,
+              opacity: charOpacity,
+            }}
+          >
+            {(() => {
+              const pose = getPosePreset({
+                emotion: scene.emotion,
+                action: scene.action,
+                gesture: scene.gesture,
+                location: scene.location || undefined,
+              });
+              const combinedTransform = `translateX(${slideX}px) ${transform} ${poseTransform(pose)}`.trim();
+              return (
+                <div
+                  style={{
+                    width: isPhoneOverlay ? "55%" : "80%",
+                    height: isPhoneOverlay ? "42%" : "auto",
+                    aspectRatio: isPhoneOverlay ? undefined : "1 / 1",
+                    maxHeight: isPhoneOverlay ? "42%" : "85%",
+                    position: "relative",
+                    transform: combinedTransform,
+                    transformOrigin: pose.transformOrigin || "center center",
+                    transition: "transform 80ms ease-out",
+                    filter: pose.filter,
+                  }}
+                >
+                  <CharacterDisplay
+                    scene={scene}
+                    active
+                    slideIn="none"
+                    durationFrames={durationFrames}
+                    glowColor={accent}
+                  />
+                </div>
+              );
+            })()}
+          </AbsoluteFill>
+        );
+      })()}
 
       {/* Prop overlay */}
       <PropOverlay prop={scene.prop} />
 
       {/* Action emoji overlay */}
       <ActionLayer action={scene.action} />
+
+      {/* SCENE TITLE CARD — sahne başında 18 frame'lik perde arası
+          "Sahne 1/8" tarzı kısa film bölüm kartı. Outro'da gösterilmez. */}
+      {sceneIdx < totalScenes - 1 && (() => {
+        const cardOpacity = interpolate(frame, [0, 6, 14, 18], [0, 1, 1, 0], { extrapolateRight: "clamp" });
+        if (frame > 20) return null;
+        return (
+          <AbsoluteFill style={{
+            justifyContent: "center",
+            alignItems: "center",
+            pointerEvents: "none",
+            zIndex: 25,
+            opacity: cardOpacity,
+          }}>
+            <div style={{
+              background: "rgba(0,0,0,0.55)",
+              backdropFilter: "blur(12px)",
+              padding: "16px 36px",
+              borderRadius: 12,
+              border: `2px solid ${accent}`,
+              color: "#fff",
+              fontSize: 36,
+              fontWeight: 800,
+              letterSpacing: 2,
+              textShadow: `0 2px 8px rgba(0,0,0,0.8)`,
+              boxShadow: `0 8px 32px rgba(0,0,0,0.6)`,
+            }}>
+              <span style={{ color: accent, marginRight: 12 }}>Bölüm {sceneIdx + 1}</span>
+              <span style={{ opacity: 0.7, fontSize: 28 }}>/ {totalScenes}</span>
+            </div>
+          </AbsoluteFill>
+        );
+      })()}
 
       {/* Lokasyon etiketi sol üst */}
       {scene.location && (

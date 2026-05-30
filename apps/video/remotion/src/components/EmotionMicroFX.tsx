@@ -8,7 +8,7 @@
  *  hüzünlü → gökyüzünden gözyaşı
  *  alaycı → 🌚 (yan gülümseme) küçük emoji
  */
-import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 
 type Props = {
   emotion?: string;
@@ -80,13 +80,14 @@ const HeartFloat: React.FC<{ frame: number }> = ({ frame }) => (
 
 const SurpriseLines: React.FC<{ frame: number }> = ({ frame }) => (
   <>
-    {/* Şok yıldızları yüz çevresinde */}
-    {Array.from({ length: 4 }).map((_, i) => {
-      const angle = (i / 4) * Math.PI * 2 + 0.4;
-      const dist = 280 + Math.sin(frame * 0.3) * 30;
+    {/* Şok yıldızları — küçültüldü ve azaltıldı (sade efekt) */}
+    {Array.from({ length: 2 }).map((_, i) => {
+      const angle = (i / 2) * Math.PI * 2 + 0.4;
+      const dist = 300 + Math.sin(frame * 0.3) * 20;
       const x = 540 + Math.cos(angle) * dist;
-      const y = 700 + Math.sin(angle) * dist * 0.7;
-      const rot = (frame * 3 + i * 90) % 360;
+      const y = 600 + Math.sin(angle) * dist * 0.7;
+      const rot = (frame * 2 + i * 90) % 360;
+      const popOpacity = interpolate(frame, [0, 10, 30, 40], [0, 0.85, 0.85, 0], { extrapolateRight: "clamp" });
       return (
         <div
           key={i}
@@ -94,9 +95,10 @@ const SurpriseLines: React.FC<{ frame: number }> = ({ frame }) => (
             position: "absolute",
             left: x,
             top: y,
-            transform: `translate(-50%, -50%) rotate(${rot}deg) scale(${1 + Math.sin(frame * 0.4 + i) * 0.1})`,
-            fontSize: 70,
-            filter: "drop-shadow(0 4px 8px rgba(0,0,0,0.5))",
+            transform: `translate(-50%, -50%) rotate(${rot}deg)`,
+            fontSize: 40,
+            opacity: popOpacity,
+            filter: "drop-shadow(0 3px 6px rgba(0,0,0,0.4))",
           }}
         >⚡</div>
       );

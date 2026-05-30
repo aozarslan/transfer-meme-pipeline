@@ -52,7 +52,8 @@ export const SceneTransition: React.FC<SceneTransitionProps> = ({
 };
 
 const FlashLayer: React.FC<{ t: number }> = ({ t }) => (
-  <AbsoluteFill style={{ background: "#fff", opacity: 1 - t * 0.85 }} />
+  // Daha yumuşak flash: maksimum %50, t=0 başlangıçta yarı saydam
+  <AbsoluteFill style={{ background: "#fff", opacity: 0.5 - t * 0.5 }} />
 );
 
 const FadeLayer: React.FC<{ t: number }> = ({ t }) => (
@@ -60,17 +61,18 @@ const FadeLayer: React.FC<{ t: number }> = ({ t }) => (
 );
 
 const WhipPanLayer: React.FC<{ t: number; direction: "in" | "out" }> = ({ t, direction }) => {
-  // Yatay motion blur — sağdan/soldan hızlı kayma
+  // Yumuşatılmış geçiş — büyük yatay kayma yerine hafif fade
   const offset = direction === "in"
-    ? interpolate(t, [0, 1], [-1080, 0])
-    : interpolate(t, [0, 1], [0, 1080]);
+    ? interpolate(t, [0, 1], [-200, 0])
+    : interpolate(t, [0, 1], [0, 200]);
   return (
     <div style={{
       position: "absolute",
       inset: 0,
-      background: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.85) 30%, rgba(0,0,0,0.85) 70%, transparent 100%)",
+      background: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.55) 40%, rgba(0,0,0,0.55) 60%, transparent 100%)",
       transform: `translateX(${offset}px)`,
-      filter: "blur(20px)",
+      filter: "blur(10px)",
+      opacity: 0.6,
     }} />
   );
 };

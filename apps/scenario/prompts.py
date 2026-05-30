@@ -475,6 +475,9 @@ def build_user_prompt(
     if content_block:
         content_block = f"\n\nDETAY:\n{content_block[:1500]}"
 
+    # Karakter isimlerinin tam listesi — yalnızca bu isimler kullanılabilir
+    cast_names = ", ".join(f'"{c.name}"' for c in cast) if cast else "(yok)"
+
     return f"""\
 HABER (transfer/futbol):
 BAŞLIK: {news_title}{content_block}
@@ -486,6 +489,17 @@ KULÜP GÖRSEL TEMASI:
 
 KULLANABİLECEĞİN KADRO:
 {cast_block}
+
+⚠️ KARAKTER KURALI — ÇOK ÖNEMLİ ⚠️
+Sahnelerinde "character" alanına yalnızca BU LİSTEDEN bir isim yazabilirsin:
+  {cast_names}
+
+YASAK karakterler (üretme):
+- "Şaşkın Taraftar", "Genç Taraftar", "Mahalle Annesi", "Dolmuş Şoförü",
+  "Arap Yatırımcı", "Şeyh Hamid" gibi GENERIC isimler
+- "Bir Yorumcu", "Spiker", "Hakem" gibi rol bazlı isimler
+Tüm karakterler YUKARIDAKİ KADRO LİSTESİNDEN olmalı. Yoksa görsel render edilemez
+ve amatör SVG fallback çıkar.
 
 GÖREV:
 Bu haberden CANLI, MİZAHİ, **mahalle ağzı + abartı + PUNCHLINE TWIST** olan bir

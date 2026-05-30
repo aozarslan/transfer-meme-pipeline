@@ -88,19 +88,18 @@ export const ActionLayer: React.FC<Props> = ({ action }) => {
   const emoji = ACTION_EMOJI[action];
   if (!emoji) return null;
 
-  const bob = Math.sin(frame / 10) * 10;
-
+  // Bob KAPALI — ekran sallanması olmasın
   return (
     <div
       style={{
         position: "absolute",
         right: 80,
-        top: 850,
-        fontSize: 120,
-        transform: `translateY(${bob}px)`,
+        top: 1100,
+        fontSize: 70,
+        opacity: 0.85,
         zIndex: 8,
         pointerEvents: "none",
-        filter: "drop-shadow(0 6px 14px rgba(0,0,0,0.4))",
+        filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.5))",
       }}
     >
       {emoji}
@@ -109,10 +108,10 @@ export const ActionLayer: React.FC<Props> = ({ action }) => {
 };
 
 const ACTION_EMOJI: Partial<Record<Action, string>> = {
-  yuruyor: "🚶‍♂️",
+  // yuruyor: ❌ devre dışı — karakter zaten translateX ile yürüyor, emoji gereksiz
   telefonda: "📞",
   para_sayiyor: "💰",
-  valiz_cekiyor: "🧳",
+  // valiz_cekiyor: zaten valiz PROP'unda var, duplicate
   ucaga_biniyor: "🛫",
   el_sikisiyor: "🤝",
   masa_yumrukluyor: "💥",

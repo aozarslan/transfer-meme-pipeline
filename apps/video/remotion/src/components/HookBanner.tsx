@@ -31,10 +31,9 @@ export const HookBanner: React.FC<HookBannerProps> = ({
   });
   const scale = interpolate(scaleProgress, [0, 1], [0.4, 1]);
 
-  // Camera shake (ilk 12 frame, sönerek)
-  const shakeAmp = Math.max(0, 18 - frame * 1.5);
-  const shakeX = Math.sin(frame * 1.7) * shakeAmp;
-  const shakeY = Math.cos(frame * 2.1) * (shakeAmp * 0.6);
+  // Camera shake KAPALI — kullanıcı isteği üzerine ekran sallanması yok
+  const shakeX = 0;
+  const shakeY = 0;
 
   const pulseAlpha = 0.85 + 0.15 * Math.sin(frame * 0.5);
 

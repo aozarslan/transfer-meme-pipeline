@@ -129,9 +129,10 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
   const currentAmp = audioAmplitudes?.[ampIdx] ?? 0;
   const glowPulse = 0.45 + Math.sin(frame * 0.12) * 0.15 + currentAmp * 0.4;
 
-  // --- Head bob (subtle, emotion bazlı) ---
-  const baseBobAmp = emotion === "hararetli" ? 6 : 3;
-  const baseBobFreq = emotion === "hararetli" ? 0.18 : 0.08;
+  // --- Head bob (KAPALI: ekran sallanmasını minimize et) ---
+  // Sadece çok hafif breathing motion. Gesture override'larında bobY override edilir.
+  const baseBobAmp = 0;
+  const baseBobFreq = 0.08;
   let bobY = Math.sin(frame * baseBobFreq) * baseBobAmp;
   let tilt = (
     emotion === "dramatik" ? -2 :
@@ -287,22 +288,24 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
         {/* MULTI-LAYER MODE: head + body bağımsız katmanlar (Rick & Morty tarzı) */}
         {headUrl && bodyUrl ? (
           <>
-            {/* LEGS — walk cycle (yürürken bacaklar alternatif kalkar) */}
-            {isWalking && (
-              <LegsLayer
-                pose={walkPose}
-                direction={walkDirection}
-                pantsColor={pantsColor}
-                speed={action === "kosuyor" ? 1.5 : 1.0}
-              />
-            )}
-            {/* BODY — alt katman: nefes alıyor + hafif sway */}
+            {/* LEGS — DEVRE DIŞI: ekstra bacak SVG karakterin yanında ufak adam
+                gibi görünüyor. Walking efekti karakter PNG'sinin TRANSLATEX kayması
+                + body bounce ile yapılıyor (daha doğal). */}
+            {/* {isWalking && <LegsLayer ... />} */}
+            {/* BODY — alt katman: nefes alıyor + hafif sway.
+                topOffset: head_bbox bottom - blend*2 → body'nin original Y başlangıç pozisyonu.
+                Full-body: ~0.14 (body 14%'ten başlar). Bust-only: ~0.46. */}
             <BodyLayer
               bodyUrl={bodyUrl}
               frame={frame}
               amplitude={currentAmp}
               emotion={emotion}
               gesture={gesture}
+              topOffset={
+                faceParts?.head_bbox
+                  ? Math.max(0, (faceParts.head_bbox.y || 0) + (faceParts.head_bbox.h || 0.3) - 0.16)
+                  : 0.14
+              }
             />
             {/* ARM POSES — ŞİMDİLİK DEVRE DIŞI: body image içinde kollar zaten var,
                 ekstra SVG kollar pozisyonu yanlış çıkıyordu. Yeniden tasarlanacak. */}
@@ -323,8 +326,15 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
                   mouthWidth={mouthWidth}
                   lipPress={lipPress}
                   teethVisible={teethVisible}
-                  // Head image karakterin üst ~70%'i — mouth.y / 0.7 ≈ head içinde doğru pozisyon
-                  yScale={0.72}
+                  // Head image karakterin üst kısmı — face_parts.head_bbox + blend*2 kadar
+                  // Full-body: head bbox.y+h ~ 0.30, blend 0.08 → head crop ~ 0.46
+                  // Bust-only (eski): head bbox.y+h ~ 0.65, blend 0.08 → head crop ~ 0.81
+                  // Dinamik: head_bbox varsa onu kullan, yoksa default 0.46 (full-body varsayım)
+                  yScale={
+                    faceParts?.head_bbox
+                      ? Math.min(1.0, (faceParts.head_bbox.y || 0) + (faceParts.head_bbox.h || 0.3) + 0.16)
+                      : 0.46
+                  }
                 />
               }
               faceOverlay={
@@ -336,6 +346,11 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
                     emotion={emotion}
                     gesture={gesture}
                     amplitude={currentAmp}
+                    yScale={
+                      faceParts?.head_bbox
+                        ? Math.min(1.0, (faceParts.head_bbox.y || 0) + (faceParts.head_bbox.h || 0.3) + 0.16)
+                        : 0.46
+                    }
                   />
                 ) : null
               }
@@ -550,10 +565,13 @@ interface FaceAnimationLayerProps {
   emotion?: string;
   gesture?: Gesture;
   amplitude: number;
+  /** Y-scale: head image içinde göstermek için (head_crop_ratio).
+   * Full-body: ~0.46, Bust-only: 1.0 (no scaling needed). */
+  yScale?: number;
 }
 
 const FaceAnimationLayer: React.FC<FaceAnimationLayerProps> = ({
-  faceParts, frame, fps, emotion, gesture, amplitude,
+  faceParts, frame, fps, emotion, gesture, amplitude, yScale = 1.0,
 }) => {
   // --- EYE BLINK ---
   // Her 3-5 sn'de bir blink. Sin wave threshold yöntemi:
@@ -589,9 +607,9 @@ const FaceAnimationLayer: React.FC<FaceAnimationLayerProps> = ({
         style={{
           position: "absolute",
           left: `${eye.x * 100}%`,
-          top: `${eye.y * 100}%`,
+          top: `${(eye.y / yScale) * 100}%`,
           width: `${eye.w * 100}%`,
-          height: `${eye.h * 100}%`,
+          height: `${(eye.h / yScale) * 100}%`,
           // Gözün üzerine "kapalı göz" overlay'i — sadece blink/kapalıyken
           pointerEvents: "none",
         }}
@@ -634,9 +652,9 @@ const FaceAnimationLayer: React.FC<FaceAnimationLayerProps> = ({
         style={{
           position: "absolute",
           left: `${brow.x * 100}%`,
-          top: `${brow.y * 100}%`,
+          top: `${(brow.y / yScale) * 100}%`,
           width: `${brow.w * 100}%`,
-          height: `${brow.h * 100}%`,
+          height: `${(brow.h / yScale) * 100}%`,
           transform: `translateY(${browYOffset + sideAdjust}px) rotate(${side === "L" ? -browAsymmetric * 0.5 : 0}deg)`,
           transformOrigin: side === "L" ? "right center" : "left center",
           pointerEvents: "none",
@@ -678,15 +696,18 @@ interface BodyLayerProps {
   amplitude: number;
   emotion?: string;
   gesture?: Gesture;
+  /** Body image'ın container içindeki Y başlangıç pozisyonu (0-1).
+   * Full-body karakter: body orijinal Y=0.14'ten başlar → top: 14%.
+   * Eski bust-only: body Y=0.46'dan başlar → top: 46%.
+   * Default 0 (eski geriye dönük uyumlu). */
+  topOffset?: number;
 }
 
-const BodyLayer: React.FC<BodyLayerProps> = ({ bodyUrl, frame, amplitude, emotion, gesture }) => {
-  // Body breathing — kafadan daha belirgin (gövde nefes alıyor)
-  const breathScale = 1 + Math.sin(frame * 0.07) * 0.018;
-  // Sol-sağ sway — emotion'a göre frekans değişir
-  const swayFreq = emotion === "hararetli" ? 0.14 : 0.06;
-  const swayAmp = emotion === "hararetli" ? 6 : 3;
-  let swayX = Math.sin(frame * swayFreq) * swayAmp;
+const BodyLayer: React.FC<BodyLayerProps> = ({ bodyUrl, frame, amplitude, emotion, gesture, topOffset = 0 }) => {
+  // Body breathing — çok hafif (göz yormayacak)
+  const breathScale = 1 + Math.sin(frame * 0.06) * 0.008;
+  // Sol-sağ sway KAPALI — ekran sallanması olmasın
+  let swayX = 0;
   // Omuz silkme — shrug gesture
   let shoulderShake = 0;
   let bodyScaleY = 1;
@@ -703,17 +724,19 @@ const BodyLayer: React.FC<BodyLayerProps> = ({ bodyUrl, frame, amplitude, emotio
       style={{
         position: "absolute",
         left: 0,
-        bottom: 0,
+        // topOffset 0 ise bottom:0 (eski davranış), aksi halde top:topOffset%
+        ...(topOffset > 0
+          ? { top: `${topOffset * 100}%` }
+          : { bottom: 0 }),
         width: "100%",
         height: "auto",
-        // Gövde alttan sabit, üste doğru kafa ile birleşir
         transform: `
           translateX(${swayX + shoulderShake}px)
           translateY(${-talkLift}px)
           scaleX(${breathScale})
           scaleY(${breathScale * bodyScaleY})
         `,
-        transformOrigin: "center bottom",
+        transformOrigin: topOffset > 0 ? "center top" : "center bottom",
         filter: "drop-shadow(0 12px 20px rgba(0,0,0,0.45))",
         objectFit: "cover",
       }}
@@ -774,10 +797,9 @@ const DetachedHeadLayer: React.FC<DetachedHeadLayerProps> = ({
     Math.sin(frame * 0.05) * 1.5
   );
 
-  // --- Y translate (head bob — Rick & Morty kafa zıplaması) ---
-  const bobFreq = emotion === "hararetli" ? 0.22 : 0.12;
-  const bobAmp = emotion === "hararetli" ? 7 : 3;
-  let bobY = Math.sin(frame * bobFreq) * bobAmp;
+  // --- Y translate (head bob KAPALI: ekran sallanması olmasın) ---
+  // Sadece gesture override'larında bobY aktif olur (nod, laugh vs.)
+  let bobY = 0;
 
   // Gesture overrides
   if (gesture === "nod") {

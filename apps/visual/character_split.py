@@ -21,10 +21,10 @@ log = get_logger(__name__)
 
 
 # Head/Body kesim noktası — face_parts varsa head_bbox.y + head_bbox.h kullan,
-# yoksa default 0.55 (üst %55 kafa).
-DEFAULT_HEAD_RATIO = 0.62
+# yoksa default 0.30 (FULL-BODY karakterlerde üst ~%30 kafa).
+DEFAULT_HEAD_RATIO = 0.30
 # Blend zone (soft mask) — yüzde olarak (geniş blend → birleşim çizgisi tamamen gizlenir)
-BLEND_HEIGHT_PCT = 0.15
+BLEND_HEIGHT_PCT = 0.08
 
 
 def split_character_image(
@@ -48,7 +48,8 @@ def split_character_image(
     w, h = img.size
 
     cut_ratio = head_bottom_y if head_bottom_y is not None else DEFAULT_HEAD_RATIO
-    cut_ratio = max(0.35, min(0.75, cut_ratio))  # safety bounds
+    # Safety bounds: full-body karakterlerde head ~0.22-0.35, bust'larda 0.55-0.75
+    cut_ratio = max(0.20, min(0.75, cut_ratio))
     cut_y = int(h * cut_ratio)
     blend_h = int(h * BLEND_HEIGHT_PCT)
 

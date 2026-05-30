@@ -41,6 +41,7 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const isKnown = name in CHARACTER_FEATURES;
   const features = CHARACTER_FEATURES[name] || DEFAULT_FEATURES;
   const currentMs = (frame / fps) * 1000;
 
@@ -53,9 +54,21 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
       : 0;
   const entryOpacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
 
-  // --- Head bob (yumuşak sinüs + gesture etkisi) ---
-  const baseBobAmp = emotion === "hararetli" ? 12 : 6;
-  const baseBobFreq = emotion === "hararetli" ? 0.18 : 0.08;
+  // BİLİNMEYEN KARAKTER → silüet mode (Şaşkın Taraftar, Arap Yatırımcı vb.)
+  if (!isKnown) {
+    return (
+      <SilhouetteFigure
+        name={name}
+        slideOffset={slideOffset}
+        entryOpacity={entryOpacity}
+        emotion={emotion}
+      />
+    );
+  }
+
+  // --- Head bob (ekran sallanması kapalı — sadece çok hafif breathing) ---
+  const baseBobAmp = 0;
+  const baseBobFreq = 0.08;
   let bobY = Math.sin(frame * baseBobFreq) * baseBobAmp;
   let tilt = (
     emotion === "dramatik" ? -3 :
@@ -180,6 +193,84 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
     </svg>
   );
 };
+
+// --- SilhouetteFigure: bilinmeyen karakterler için stilize gölge ---
+
+const SilhouetteFigure: React.FC<{
+  name: string;
+  slideOffset: number;
+  entryOpacity: number;
+  emotion: string;
+}> = ({ name, slideOffset, entryOpacity, emotion }) => {
+  // Renk paleti: koyu siluet + soft glow
+  const fillColor = "#1f2937";  // koyu gri
+  const accentColor = emotion === "şaşkın" ? "#fbbf24" : emotion === "sinirli" ? "#ef4444" : "#94a3b8";
+  return (
+    <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width="100%" height="100%" style={{
+      opacity: entryOpacity,
+      transform: `translateX(${slideOffset}px)`,
+    }}>
+      {/* Soft glow halo */}
+      <defs>
+        <radialGradient id="silGlow">
+          <stop offset="0%" stopColor={accentColor} stopOpacity="0.35" />
+          <stop offset="100%" stopColor={accentColor} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx={SIZE / 2} cy={SIZE * 0.4} r={SIZE * 0.45} fill="url(#silGlow)" />
+
+      {/* Gövde silüeti — soyut omuz + boyun + kafa */}
+      <g>
+        {/* Omuzlar / üst gövde */}
+        <path
+          d={`M ${SIZE * 0.15} ${SIZE}
+              L ${SIZE * 0.15} ${SIZE * 0.65}
+              Q ${SIZE * 0.5} ${SIZE * 0.45} ${SIZE * 0.85} ${SIZE * 0.65}
+              L ${SIZE * 0.85} ${SIZE}
+              Z`}
+          fill={fillColor}
+        />
+        {/* Boyun */}
+        <rect x={SIZE * 0.42} y={SIZE * 0.5} width={SIZE * 0.16} height={SIZE * 0.15} fill={fillColor} />
+        {/* Kafa */}
+        <ellipse cx={SIZE / 2} cy={SIZE * 0.35} rx={SIZE * 0.18} ry={SIZE * 0.22} fill={fillColor} />
+        {/* Vurgu: emotion'a göre ufak '?' veya '!' işareti üstte */}
+        <text
+          x={SIZE * 0.5}
+          y={SIZE * 0.18}
+          textAnchor="middle"
+          fontSize={SIZE * 0.14}
+          fontWeight="bold"
+          fill={accentColor}
+        >
+          {emotion === "şaşkın" ? "?" : emotion === "sinirli" ? "!" : "·"}
+        </text>
+      </g>
+
+      {/* Karakter ismi alt etiket */}
+      <rect
+        x={SIZE * 0.2}
+        y={SIZE * 0.92}
+        width={SIZE * 0.6}
+        height={SIZE * 0.06}
+        rx={SIZE * 0.03}
+        fill="#0f172a"
+        opacity={0.85}
+      />
+      <text
+        x={SIZE / 2}
+        y={SIZE * 0.965}
+        textAnchor="middle"
+        fontSize={SIZE * 0.038}
+        fill="#f1f5f9"
+        fontWeight="600"
+      >
+        {name}
+      </text>
+    </svg>
+  );
+};
+
 
 // --- Yardımcı bileşenler ---
 

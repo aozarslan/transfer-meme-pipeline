@@ -42,45 +42,55 @@ USER_AGENT = "transferhaberleri/0.1 (you@example.com)"
 
 # --- Caricature dönüşüm promptu ---
 CARICATURE_PROMPT = """\
-Transform this reference photo into a 2D ANIMATION-STYLE CARTOON character —
-similar to Rick & Morty, Disenchantment, BoJack Horseman, or premium TikTok meme animations.
+Transform this reference photo into a FULL-BODY 2D ANIMATION CHARACTER —
+in the style of Rick & Morty, Family Guy, South Park, or BoJack Horseman.
 
-CRITICAL: PRESERVE IDENTITY
-- This is for an animated cartoon series. The character must be INSTANTLY RECOGNIZABLE
-  as the same person in the reference photo
-- Keep ALL distinctive features: hair color, hair style, facial hair (mustache/beard/stubble),
-  eyebrow shape, eye color/shape, nose shape, jawline, complexion, glasses if any
-- If the person has a famous look (specific hair, gray temples, prominent nose) — EMPHASIZE it
+CRITICAL: FULL BODY STANDING POSE
+- Show the ENTIRE CHARACTER head-to-toe (not just face/bust!)
+- Character standing upright, frontal pose, arms relaxed at sides
+- Head should be ~25-30% of total height (slightly larger for caricature)
+- Body proportions: head + neck + torso + 2 arms + 2 legs ALL VISIBLE
+- Frame the WHOLE CHARACTER from head to feet, with small padding
+
+IDENTITY PRESERVATION
+- INSTANTLY RECOGNIZABLE as the same person in reference photo
+- Keep ALL distinctive features: hair color/style, facial hair, eyebrow shape,
+  eye color, nose, jawline, complexion, glasses if any
+- Emphasize famous traits (gray temples, prominent nose, particular hair)
 
 CARTOON STYLE
-- Bold clean outlines (consistent line weight)
+- Bold clean black outlines (consistent line weight)
 - Flat 2D shading with 2-3 tone gradients (cel-shaded)
-- Big expressive eyes — round pupils, white sclera, clear iris color
-- Slightly exaggerated head (~1.3× normal proportions)
-- Mouth in a neutral closed expression (lips visible, will be animated later)
-- Eyebrows slightly raised, neutral resting position
-- Symmetrical face, looking STRAIGHT AT CAMERA (frontal portrait, 0° head turn)
-- Neck and upper shoulders visible (bust shot), wearing recognizable clothing
+- Big expressive eyes — round pupils, white sclera, clear iris
+- Mouth closed neutral (lips visible — animator will overlay)
+- Symmetrical face, looking STRAIGHT AT CAMERA (0° head/body turn)
 
-CHARACTER POSE — CRITICAL FOR ANIMATION
-- Head perfectly straight, no tilt, no rotation
-- Eyes wide open, looking forward into camera
-- Mouth closed but soft (animator will overlay open mouth shapes)
-- Background should be solid soft color (NOT bokeh, NOT scenery) — easy to composite over
+CLOTHING (use real reference)
+- Wearing iconic outfit (suit, sweater, jersey — whatever fits the person)
+- Shoes visible, pants visible
+- Optional accessories: watch, glasses, club badge
+
+CHARACTER POSE FOR ANIMATION
+- Standing straight, neutral pose
+- Both arms slightly forward, hanging at sides (NOT in pockets)
+- Legs straight, slight stance
+- Head straight, no tilt
+- Background: PLAIN SOFT COLOR (not white, not scene) — easy to composite
 
 QUALITY
 - 1024x1024 sharp resolution
-- Confident clean linework, no sketchy lines
-- Saturated but tasteful colors
-- Soft drop shadow under chin for depth
+- Confident clean linework
+- Saturated tasteful colors
+- Soft drop shadow under feet
 
 ABSOLUTELY NO:
 - Text, watermarks, signatures, logos
 - Multiple characters or extra people
-- Side-profile or 3/4 view (must be FRONTAL)
-- Photo-realistic style (this is CARTOON, not photo)
-- Open/screaming mouth (mouth closed/neutral)
-- Hand gestures or objects in frame
+- Side-profile / 3/4 view (must be FRONTAL)
+- Photo-realistic style (CARTOON only)
+- Open/screaming mouth (closed/neutral)
+- Hand gestures, objects, props in hands
+- Bust/portrait only (MUST BE FULL BODY)
 """
 
 

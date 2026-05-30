@@ -22,14 +22,14 @@ export const ReactionFlash: React.FC<Props> = ({ triggerFrame = 0, variant = "tw
   const frame = useCurrentFrame();
   const localFrame = frame - triggerFrame;
 
-  // Reaction sadece tetikleme sonrası 30 frame görünür
-  if (localFrame < 0 || localFrame > 30) return null;
+  // Reaction sadece tetikleme sonrası 18 frame görünür (daha kısa, daha şık)
+  if (localFrame < 0 || localFrame > 18) return null;
 
-  // Flash phase (ilk 8 frame)
-  const flashOpacity = interpolate(localFrame, [0, 3, 8], [0, 0.75, 0], { extrapolateRight: "clamp" });
+  // Flash phase çok hafif — ekranı kaplama
+  const flashOpacity = interpolate(localFrame, [0, 2, 6], [0, 0.25, 0], { extrapolateRight: "clamp" });
   // Comic text scale (entry pop)
-  const textScale = interpolate(localFrame, [0, 8, 14, 22], [0, 1.3, 1.0, 1.0], { extrapolateRight: "clamp" });
-  const textOpacity = interpolate(localFrame, [0, 4, 22, 30], [0, 1, 1, 0], { extrapolateRight: "clamp" });
+  const textScale = interpolate(localFrame, [0, 6, 12, 18], [0, 1.2, 1.0, 1.0], { extrapolateRight: "clamp" });
+  const textOpacity = interpolate(localFrame, [0, 4, 14, 18], [0, 1, 1, 0], { extrapolateRight: "clamp" });
 
   const config = {
     twist: { flashColor: "#ef4444", text: "OOO!", textColor: "#fff" },
@@ -42,16 +42,16 @@ export const ReactionFlash: React.FC<Props> = ({ triggerFrame = 0, variant = "tw
       {/* Flash background */}
       <AbsoluteFill style={{ background: config.flashColor, opacity: flashOpacity }} />
 
-      {/* Comic burst text */}
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+      {/* Comic burst text — küçültüldü, sahnenin üstüne çıkıyor */}
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-start", paddingTop: "18%" }}>
         <div
           style={{
             transform: `scale(${textScale}) rotate(-8deg)`,
             opacity: textOpacity,
-            fontSize: 220,
+            fontSize: 130,
             fontWeight: 900,
             color: config.textColor,
-            textShadow: `6px 6px 0 #000, -3px -3px 0 #000, 0 0 50px rgba(0,0,0,0.7)`,
+            textShadow: `5px 5px 0 #000, -2px -2px 0 #000, 0 0 30px rgba(0,0,0,0.7)`,
             letterSpacing: 4,
             fontFamily: "Impact, 'Arial Black', sans-serif",
             WebkitTextStroke: "3px #000",

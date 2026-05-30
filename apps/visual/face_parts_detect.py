@@ -21,32 +21,48 @@ log = get_logger(__name__)
 
 
 DETECT_PROMPT = """\
-You are analyzing a CARTOON CARICATURE ILLUSTRATION (not a photo, not a real person).
-This is a hand-drawn fictional cartoon character — like Adventure Time or The Simpsons.
-Your task is purely geometric: find where the drawn features are located in the image.
+You are analyzing a CARTOON CARICATURE ILLUSTRATION of a FULL-BODY STANDING CHARACTER
+(not a photo, not a real person, not a portrait crop).
 
-Yüzün tüm anatomi noktalarını JSON olarak döndür.
+This is a hand-drawn fictional cartoon character — like Adventure Time, Family Guy or
+Disenchantment — shown HEAD-TO-FEET in standing pose. The character's FACE is in the
+TOP 20-30% of the image. Below the face you see: neck, shoulders, torso, arms, legs,
+shoes, and a soft background.
 
-Tüm koordinatlar 0.0-1.0 normalize (resim boyutuna göre).
+Your task is purely geometric: find where the drawn features are located in the FULL
+image. All coordinates are normalized 0.0-1.0 RELATIVE TO THE FULL IMAGE (NOT relative
+to the face region).
+
+🚨 CRITICAL: For a full-body character:
+   - face_center.y is usually 0.10-0.20 (top portion!)
+   - mouth.y is usually 0.13-0.22
+   - eyes.y is usually 0.08-0.16
+   - head_bbox covers approximately y=0.02 to y=0.30 (top ~30%)
+   - The body+legs occupy y=0.30 to y=1.0
+
+If you see a small face at the top of the frame, DO NOT report mouth.y=0.5 —
+that would be the character's BELT, not the mouth. Look at where the FACE is.
+
+Tüm koordinatlar 0.0-1.0 normalize (FULL resim boyutuna göre).
 Bounding box: {x, y, w, h} formatında.
 
-Format (SADECE JSON, markdown yok):
+Format (SADECE JSON, markdown yok) — örnek bir FULL-BODY karakter için:
 {
-  "face_center": {"x": 0.50, "y": 0.40},
-  "head_bbox": {"x": 0.20, "y": 0.10, "w": 0.60, "h": 0.55},
-  "mouth": {"x": 0.42, "y": 0.55, "w": 0.16, "h": 0.10},
-  "left_eye": {"x": 0.35, "y": 0.32, "w": 0.10, "h": 0.06},
-  "right_eye": {"x": 0.55, "y": 0.32, "w": 0.10, "h": 0.06},
-  "left_brow": {"x": 0.33, "y": 0.26, "w": 0.12, "h": 0.04},
-  "right_brow": {"x": 0.55, "y": 0.26, "w": 0.12, "h": 0.04},
-  "nose": {"x": 0.45, "y": 0.42, "w": 0.10, "h": 0.10}
+  "face_center": {"x": 0.50, "y": 0.15},
+  "head_bbox": {"x": 0.35, "y": 0.03, "w": 0.30, "h": 0.27},
+  "mouth": {"x": 0.46, "y": 0.20, "w": 0.08, "h": 0.04},
+  "left_eye": {"x": 0.53, "y": 0.13, "w": 0.06, "h": 0.04},
+  "right_eye": {"x": 0.41, "y": 0.13, "w": 0.06, "h": 0.04},
+  "left_brow": {"x": 0.52, "y": 0.10, "w": 0.08, "h": 0.02},
+  "right_brow": {"x": 0.40, "y": 0.10, "w": 0.08, "h": 0.02},
+  "nose": {"x": 0.47, "y": 0.16, "w": 0.06, "h": 0.05}
 }
 
 Notlar:
-- left_eye = karakterin SOL gözü (izleyicinin sağında)
-- right_eye = karakterin SAĞ gözü (izleyicinin solunda)
+- left_eye = karakterin SOL gözü (izleyicinin sağında, x değeri büyük)
+- right_eye = karakterin SAĞ gözü (izleyicinin solunda, x değeri küçük)
 - Sol göz x > Sağ göz x olmalı (karakter perspektifinden)
-- Brow'lar gözlerin hemen üstünde
+- Brow'lar gözlerin hemen üstünde (daha küçük y)
 - head_bbox = saç dahil tüm baş bölgesi
 - face_center = burun ucu yakını (kafa dönme merkezi)
 - Karikatür ise abartılı çizilmiş noktayı ver (büyük gözler vs.)
@@ -71,7 +87,7 @@ def detect_face_parts(image_path: Path) -> dict | None:
     b64 = base64.b64encode(img_bytes).decode("ascii")
     mime = "image/png" if image_path.suffix.lower() == ".png" else "image/jpeg"
 
-    client = OpenAI(api_key=settings.openai_api_key)
+    client = OpenAI(api_key=settings.openai_api_key, timeout=45.0, max_retries=1)
     try:
         response = client.chat.completions.create(
             model="gpt-4o",
