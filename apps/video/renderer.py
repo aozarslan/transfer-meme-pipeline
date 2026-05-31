@@ -390,6 +390,9 @@ def render_scenario(scenario: Scenario, session: Session, *, output_name: str | 
             f"→ {output_path.relative_to(OUTPUT_DIR.parent.parent)}"
         )
 
+        # Render hız ayarları: M-series Mac için max concurrency + jpeg quality az indir
+        import multiprocessing
+        max_concurrency = min(16, multiprocessing.cpu_count())
         cmd = [
             "npx",
             "--no-install",
@@ -398,6 +401,8 @@ def render_scenario(scenario: Scenario, session: Session, *, output_name: str | 
             composition_id,
             str(output_path),
             f"--props={json.dumps(props)}",
+            f"--concurrency={max_concurrency}",
+            "--jpeg-quality=85",       # 100→85: ~%15 hız kazancı, görsel fark yok
         ]
         proc = subprocess.run(
             cmd, cwd=REMOTION_DIR, capture_output=True, text=True

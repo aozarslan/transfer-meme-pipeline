@@ -56,7 +56,7 @@ function pickTransition(scene: Scene, idx: number): TransitionType {
   if (idx % 3 === 0) return "paper_tear";
   return "flash";
 }
-import { Audio, staticFile } from "remotion";
+import { Audio, Img, staticFile } from "remotion";
 
 const FPS = 30;
 const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FPS);
@@ -64,6 +64,21 @@ const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FP
 export const Hikaye: React.FC<ScenarioProps> = (props) => {
   let cumulative = 0;
   const accent = props.color_primary || "#fbbf24";
+
+  // SENARYO'NUN ANA KARAKTERİ (her sahnenin yarısında onun cutaway'i gözükecek)
+  // Genelde haberin merkezindeki kişi — en sık geçen karakter
+  const charCounts = new Map<string, number>();
+  props.scenes.forEach((s) => {
+    if (s.character_image_url) {
+      charCounts.set(s.character, (charCounts.get(s.character) || 0) + 1);
+    }
+  });
+  // En çok geçen karakteri ana figür say
+  const mainCharacter = [...charCounts.entries()]
+    .sort((a, b) => b[1] - a[1])[0]?.[0];
+  const mainCharacterScene = props.scenes.find((s) => s.character === mainCharacter);
+  const mainImageUrl = mainCharacterScene?.character_image_url;
+  const mainName = mainCharacter;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
@@ -126,6 +141,16 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
               isLast={isLast}
               isPhoneOverlay={isPhone && !!prevScene && prevScene.character !== scene.character}
               groupListeners={groupListeners}
+              mainCharacterImage={mainCharacter !== scene.character ? mainImageUrl : undefined}
+              mainCharacterName={mainCharacter !== scene.character ? mainName : undefined}
+              nextSceneCharacter={
+                idx < props.scenes.length - 1
+                  ? {
+                      name: props.scenes[idx + 1].character,
+                      imageUrl: props.scenes[idx + 1].character_image_url,
+                    }
+                  : undefined
+              }
             />
             <SceneAudio scene={scene} />
             <AutoSceneSfx scene={scene} />
@@ -162,7 +187,13 @@ const HikayeScene: React.FC<{
   isLast: boolean;
   isPhoneOverlay?: boolean;
   groupListeners?: { url: string; name: string }[];
-}> = ({ scene, sceneIdx, totalScenes, accent, durationFrames, isLast, isPhoneOverlay, groupListeners = [] }) => {
+  /** Ana karakter (Bernardo gibi) — konuşulan kişi. Sahnenin ortasında köşede flash. */
+  mainCharacterImage?: string;
+  mainCharacterName?: string;
+  /** Sonraki sahnedeki karakter — sahne sonunda "haberi alıyor" cutaway. */
+  nextSceneCharacter?: { name: string; imageUrl?: string };
+}> = ({ scene, sceneIdx, totalScenes, accent, durationFrames, isLast, isPhoneOverlay, groupListeners = [],
+       mainCharacterImage, mainCharacterName, nextSceneCharacter }) => {
   const frame = useCurrentFrame();
   const transform = useActionTransform(scene.action);
   const opacity = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
@@ -332,11 +363,113 @@ const HikayeScene: React.FC<{
       {/* Action emoji overlay */}
       <ActionLayer action={scene.action} />
 
-      {/* SCENE TITLE CARD — sahne başında 18 frame'lik perde arası
-          "Sahne 1/8" tarzı kısa film bölüm kartı. Outro'da gösterilmez. */}
-      {sceneIdx < totalScenes - 1 && (() => {
-        const cardOpacity = interpolate(frame, [0, 6, 14, 18], [0, 1, 1, 0], { extrapolateRight: "clamp" });
-        if (frame > 20) return null;
+      {/* MAIN CHARACTER CUTAWAY — konuşulan ana kişinin yüzü köşede flash
+          Sahnenin %35-55 aralığında 30 frame görünür (Bernardo gibi).
+          Bu sahnenin karakteri ana karakter değilse aktif olur. */}
+      {mainCharacterImage && (() => {
+        const startFrame = Math.floor(durationFrames * 0.35);
+        const endFrame = Math.floor(durationFrames * 0.55);
+        if (frame < startFrame || frame > endFrame) return null;
+        const localF = frame - startFrame;
+        const dur = endFrame - startFrame;
+        const op = interpolate(localF, [0, 6, dur - 8, dur], [0, 1, 1, 0], { extrapolateRight: "clamp" });
+        const sc = interpolate(localF, [0, 8], [0.7, 1.0], { extrapolateRight: "clamp" });
+        return (
+          <div style={{
+            position: "absolute",
+            top: 320,
+            right: 40,
+            width: 220,
+            height: 220,
+            borderRadius: "50%",
+            overflow: "hidden",
+            border: `4px solid ${accent}`,
+            boxShadow: `0 8px 24px rgba(0,0,0,0.6)`,
+            opacity: op,
+            transform: `scale(${sc})`,
+            zIndex: 30,
+            pointerEvents: "none",
+            background: "#1f2937",
+          }}>
+            <Img src={staticFile(mainCharacterImage)} style={{
+              width: "100%",
+              height: "auto",
+              objectFit: "cover",
+              objectPosition: "center top",
+              transform: "scale(2.2) translateY(8%)",
+            }} />
+            <div style={{
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              background: "linear-gradient(180deg, transparent, rgba(0,0,0,0.85))",
+              padding: "20px 8px 8px",
+              fontSize: 16,
+              fontWeight: 800,
+              color: "#fff",
+              textAlign: "center",
+              textShadow: "0 1px 2px rgba(0,0,0,0.9)",
+            }}>
+              {mainCharacterName}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* NEXT SCENE PREVIEW — sahnenin son 20 frame'inde sonraki karakter
+          küçük inset olarak gözükür (haberi alıyor cuesi). */}
+      {nextSceneCharacter?.imageUrl && (() => {
+        const startFrame = durationFrames - 22;
+        if (frame < startFrame) return null;
+        const localF = frame - startFrame;
+        const op = interpolate(localF, [0, 4, 18, 22], [0, 0.9, 0.9, 0], { extrapolateRight: "clamp" });
+        const slideX = interpolate(localF, [0, 8], [60, 0], { extrapolateRight: "clamp" });
+        return (
+          <div style={{
+            position: "absolute",
+            top: 220,
+            left: 40,
+            width: 140,
+            height: 140,
+            borderRadius: 16,
+            overflow: "hidden",
+            border: `3px solid #fff`,
+            boxShadow: `0 6px 16px rgba(0,0,0,0.6)`,
+            opacity: op,
+            transform: `translateX(${slideX}px)`,
+            zIndex: 30,
+            pointerEvents: "none",
+            background: "#1f2937",
+          }}>
+            <Img src={staticFile(nextSceneCharacter.imageUrl)} style={{
+              width: "100%",
+              height: "auto",
+              objectFit: "cover",
+              objectPosition: "center top",
+              transform: "scale(2.0) translateY(8%)",
+            }} />
+            <div style={{
+              position: "absolute",
+              top: 4,
+              left: 4,
+              background: accent,
+              color: "#000",
+              padding: "2px 8px",
+              borderRadius: 4,
+              fontSize: 11,
+              fontWeight: 800,
+              letterSpacing: 1,
+            }}>
+              SIRADA
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* SCENE TITLE CARD — sahne başında 22 frame'lik bölüm kartı */}
+      {sceneIdx < totalScenes - 1 && frame < 22 && (() => {
+        const cardOpacity = interpolate(frame, [0, 6, 14, 22], [0, 1, 1, 0], { extrapolateRight: "clamp" });
         return (
           <AbsoluteFill style={{
             justifyContent: "center",

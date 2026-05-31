@@ -34,9 +34,10 @@ export function useActionTransform(action?: Action | null): string {
       return `translateX(-10px) rotate(-3deg) translateY(${breath}px)`;
     }
     case "masa_yumrukluyor": {
-      // Aşağı yumruk vuruşu — ritmik
-      const punch = Math.sin(frame / 6) * 14;
-      return `translateY(${punch}px) rotate(${punch * 0.3}deg)`;
+      // Aşağı yumruk vuruşu — daha güçlü ritim
+      const punch = Math.abs(Math.sin(frame / 5)) * 28;
+      const rot = Math.sin(frame / 5) * 5;
+      return `translateY(${punch}px) rotate(${rot}deg)`;
     }
     case "valiz_cekiyor": {
       // Yürüme + eğik
@@ -70,7 +71,10 @@ export function useActionTransform(action?: Action | null): string {
       return `rotate(${wiggle}deg)`;
     }
     case "oturuyor": {
-      return "scale(0.96)";
+      // Sahne içinde aşağı doğru iniş — koltuğa otururken
+      const sit = interpolate(frame, [0, 30], [0, 40], { extrapolateRight: "clamp" });
+      const scale = interpolate(frame, [0, 30], [1.0, 0.92], { extrapolateRight: "clamp" });
+      return `translateY(${sit}px) scale(${scale})`;
     }
     case "konusuyor":
     default:
@@ -88,23 +92,45 @@ export const ActionLayer: React.FC<Props> = ({ action }) => {
   const emoji = ACTION_EMOJI[action];
   if (!emoji) return null;
 
-  // Bob KAPALI — ekran sallanması olmasın
+  // Action tipine göre boyut + ritim (sallanma değil, sahne içi vurgu)
+  const config = ACTION_PRESENTATION[action] || { size: 80, top: 1100, right: 80 };
+  // Entry pop sahnenin başında, sonra durur
+  const popScale = interpolate(frame, [0, 8, 16], [0, 1.3, 1.0], { extrapolateRight: "clamp" });
+  // Yumruk/imza için ritmik scale (frame-based)
+  const beatScale =
+    action === "masa_yumrukluyor" ? 1 + Math.abs(Math.sin(frame / 6)) * 0.25 :
+    action === "imza_atiyor" ? 1 + Math.sin(frame / 5) * 0.12 :
+    action === "para_sayiyor" ? 1 + Math.sin(frame / 4) * 0.15 :
+    1;
   return (
     <div
       style={{
         position: "absolute",
-        right: 80,
-        top: 1100,
-        fontSize: 70,
-        opacity: 0.85,
+        right: config.right,
+        top: config.top,
+        fontSize: config.size,
+        opacity: 0.95,
         zIndex: 8,
         pointerEvents: "none",
-        filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.5))",
+        filter: "drop-shadow(0 6px 14px rgba(0,0,0,0.55))",
+        transform: `scale(${popScale * beatScale})`,
+        transformOrigin: "center center",
       }}
     >
       {emoji}
     </div>
   );
+};
+
+// Action başına göre boyut + konum (action breakdown güçlendirme)
+const ACTION_PRESENTATION: Partial<Record<Action, { size: number; top: number; right: number }>> = {
+  masa_yumrukluyor: { size: 140, top: 980, right: 70 },     // büyük yumruk
+  para_sayiyor:     { size: 100, top: 1000, right: 60 },    // para gösterimi
+  telefonda:        { size: 90, top: 950, right: 100 },     // telefon küçük
+  el_sikisiyor:     { size: 110, top: 1020, right: 80 },
+  imza_atiyor:      { size: 100, top: 1040, right: 70 },
+  ucaga_biniyor:    { size: 110, top: 900, right: 80 },
+  facepalm:         { size: 100, top: 980, right: 80 },
 };
 
 const ACTION_EMOJI: Partial<Record<Action, string>> = {
