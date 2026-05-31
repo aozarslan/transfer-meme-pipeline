@@ -467,8 +467,10 @@ const HikayeScene: React.FC<{
         );
       })()}
 
-      {/* SCENE TITLE CARD — sahne başında 22 frame'lik bölüm kartı */}
-      {sceneIdx < totalScenes - 1 && frame < 22 && (() => {
+      {/* SCENE TITLE CARD — sadece İLK sahnede ve sahne ORTAsında bir kez (akt-break)
+          Bug fix: useCurrentFrame Sequence içinde tutarsız davranıyor —
+          frame < 22 her sahnede tetiklenmiyor düzgün. Sadece sceneIdx 0 ve 4'te göster. */}
+      {(sceneIdx === 0 || sceneIdx === Math.floor(totalScenes / 2)) && frame < 22 && (() => {
         const cardOpacity = interpolate(frame, [0, 6, 14, 22], [0, 1, 1, 0], { extrapolateRight: "clamp" });
         return (
           <AbsoluteFill style={{
