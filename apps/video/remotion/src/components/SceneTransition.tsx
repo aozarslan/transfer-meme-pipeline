@@ -25,8 +25,8 @@ export const SceneTransition: React.FC<SceneTransitionProps> = ({
   entryType = "flash",
 }) => {
   const frame = useCurrentFrame();
-  // Geçiş süresi: 6 frame
-  const T = 6;
+  // Geçiş süresi: 10 frame (daha akıcı, yumuşak fade)
+  const T = 10;
   const isEntry = frame < T;
   const isExit = frame > durationInFrames - T;
 
