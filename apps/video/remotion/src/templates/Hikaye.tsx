@@ -61,6 +61,17 @@ import { Audio, Img, staticFile } from "remotion";
 const FPS = 30;
 const sceneDurationFrames = (s: Scene) => Math.round((s.duration_ms / 1000) * FPS);
 
+// Emotion'a göre caption renk paleti (TikTok meme stili)
+function emotionColor(emotion?: string, fallback = "#fbbf24"): string {
+  if (emotion === "hararetli" || emotion === "sinirli") return "#ef4444"; // kırmızı öfke
+  if (emotion === "dramatik") return "#f97316";                            // turuncu drama
+  if (emotion === "şaşkın") return "#fbbf24";                              // sarı şok
+  if (emotion === "tutkulu") return "#ec4899";                             // pembe tutku
+  if (emotion === "alaycı") return "#22c55e";                              // yeşil sırıtış
+  if (emotion === "hüzünlü") return "#60a5fa";                             // mavi hüzün
+  return fallback;
+}
+
 export const Hikaye: React.FC<ScenarioProps> = (props) => {
   let cumulative = 0;
   const accent = props.color_primary || "#fbbf24";
@@ -585,7 +596,7 @@ const HikayeScene: React.FC<{
             <AnimatedCaption
               dialog={scene.subtitle_tr}
               wordBoundaries={undefined}
-              accentColor={accent}
+              accentColor={emotionColor(scene.emotion, accent)}
               durationFrames={durationFrames}
               emphasized={isLast}
             />
