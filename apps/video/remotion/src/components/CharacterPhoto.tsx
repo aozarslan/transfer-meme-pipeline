@@ -408,8 +408,9 @@ export const CharacterPhoto: React.FC<CharacterPhotoProps> = ({
           {/* Viseme şekli — width ve height ayrı ayrı kontrol */}
           {(() => {
             // Genişlik (mouthWidth=1.0 → kutunun %95'i, =0.4 → %38'i)
-            const widthPct = mouthWidth * 95;
-            const heightPct = mouthOpenness * 60;
+            // AGGRESSIVE MOUTH — daha belirgin açıklık + genişlik
+            const widthPct = mouthWidth * 110;     // %95 → %110 daha geniş
+            const heightPct = mouthOpenness * 85;  // %60 → %85 daha açık
             const leftOffset = (100 - widthPct) / 2;
             const topOffset = 50 - heightPct / 2;
             return (
