@@ -19,13 +19,17 @@ type Props = {
   durationFrames: number;
 };
 
-type GagType = "money" | "shatter" | "tear" | "splash" | "plane" | "heart" | "sweat" | "red_x" | "facepalm" | "panic_lines" | null;
+type GagType = "money" | "shatter" | "tear" | "splash" | "plane" | "heart" | "sweat" | "red_x" | "facepalm" | "panic_lines" | "gold" | "lion" | "lights_flicker" | null;
 
 function detectGag(visualNote?: string): GagType {
   if (!visualNote) return null;
   const n = visualNote.toLowerCase();
+  // YENİ: altın sikkeler, aslan, ışık yanıp söner
+  if (n.includes("altın") && (n.includes("sikke") || n.includes("dökül") || n.includes("yağmur"))) return "gold";
+  if (n.includes("aslan") || n.includes("kükre") || n.includes("lion")) return "lion";
+  if (n.includes("ışık") && (n.includes("yanıp") || n.includes("söner") || n.includes("flicker") || n.includes("çakıyor"))) return "lights_flicker";
   if (n.includes("para") && (n.includes("fışkır") || n.includes("yağmur") || n.includes("saçıl") || n.includes("uçuş"))) return "money";
-  if (n.includes("telefon") && (n.includes("parçalan") || n.includes("kırıl") || n.includes("shatter"))) return "shatter";
+  if (n.includes("telefon") && (n.includes("parçalan") || n.includes("kırıl") || n.includes("shatter") || n.includes("çatla"))) return "shatter";
   if (n.includes("belge") || n.includes("kağıt") || n.includes("yırt")) return "tear";
   if (n.includes("kahve") && (n.includes("dökül") || n.includes("uçuş") || n.includes("saçıl"))) return "splash";
   if (n.includes("uçak") && (n.includes("büyü") || n.includes("ekran"))) return "plane";
@@ -54,6 +58,102 @@ export const VisualGagVFX: React.FC<Props> = ({ visualNote, durationFrames }) =>
       {gag === "red_x" && <RedXOverlay frame={frame} />}
       {gag === "facepalm" && <FacepalmSlowmo frame={frame} duration={durationFrames} />}
       {gag === "panic_lines" && <PanicLines frame={frame} />}
+      {gag === "gold" && <GoldCoinRain frame={frame} />}
+      {gag === "lion" && <LionSilhouette frame={frame} duration={durationFrames} />}
+      {gag === "lights_flicker" && <LightsFlicker frame={frame} />}
+    </AbsoluteFill>
+  );
+};
+
+// === Altın sikkeler yağmuru (para'dan daha lüks) ===
+const GoldCoinRain: React.FC<{ frame: number }> = ({ frame }) => (
+  <>
+    {Array.from({ length: 20 }).map((_, i) => {
+      const seed = i * 89;
+      const x = (seed * 19) % 1080;
+      const speed = 7 + (i % 6) * 1.5;
+      const y = ((frame * speed + seed) % 2300) - 200;
+      const rot = (frame * 6 + seed) % 360;
+      const sparkle = 0.7 + 0.3 * Math.sin((frame + i * 5) / 4);
+      return (
+        <div
+          key={i}
+          style={{
+            position: "absolute",
+            left: x,
+            top: y,
+            fontSize: 70,
+            transform: `rotate(${rot}deg) scale(${sparkle})`,
+            opacity: 0.92,
+            filter: "drop-shadow(0 4px 12px rgba(255,200,0,0.6)) drop-shadow(0 2px 4px rgba(0,0,0,0.4))",
+          }}
+        >
+          {i % 4 === 0 ? "🪙" : i % 4 === 1 ? "✨" : i % 4 === 2 ? "💰" : "🪙"}
+        </div>
+      );
+    })}
+  </>
+);
+
+// === Aslan silüeti (Galatasaray sahnelerinde kükrer) ===
+const LionSilhouette: React.FC<{ frame: number; duration: number }> = ({ frame, duration }) => {
+  // Sahnenin ortasında 25 frame'lik görünüm
+  const start = Math.floor(duration * 0.4);
+  const end = start + 30;
+  if (frame < start || frame > end) return null;
+  const local = frame - start;
+  const opacity = interpolate(local, [0, 6, 22, 30], [0, 0.85, 0.85, 0], { extrapolateRight: "clamp" });
+  const scale = interpolate(local, [0, 8, 30], [0.6, 1.1, 1.0], { extrapolateRight: "clamp" });
+  return (
+    <div style={{
+      position: "absolute",
+      inset: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      opacity,
+    }}>
+      <div style={{
+        fontSize: 480,
+        transform: `scale(${scale})`,
+        filter: "drop-shadow(0 0 60px rgba(255,140,0,0.7))",
+      }}>
+        🦁
+      </div>
+    </div>
+  );
+};
+
+// === Işıklar yanıp söner — stadium flicker efekti ===
+const LightsFlicker: React.FC<{ frame: number }> = ({ frame }) => {
+  // 3 hızlı flicker
+  const phase = (frame % 18) / 18;  // 0-1 döngü
+  const isOn = phase < 0.15 || (phase > 0.4 && phase < 0.55) || phase > 0.8;
+  const opacity = isOn ? 0.85 : 0.05;
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {/* 3 spot ışık parlıyor + söner */}
+      {[0.15, 0.5, 0.85].map((x, i) => {
+        const offset = ((frame + i * 7) % 18) / 18;
+        const localOn = offset < 0.2 || (offset > 0.5 && offset < 0.65);
+        return (
+          <div key={i} style={{
+            position: "absolute",
+            left: `${x * 100}%`,
+            top: "8%",
+            transform: "translateX(-50%)",
+            width: 200,
+            height: 800,
+            background: `radial-gradient(ellipse at top, rgba(255,255,224,${localOn ? 0.7 : 0.0}) 0%, transparent 70%)`,
+            transition: "background 30ms linear",
+          }} />
+        );
+      })}
+      {/* Global flash anlık */}
+      <AbsoluteFill style={{
+        background: "#fef9c3",
+        opacity: opacity * 0.1,
+      }} />
     </AbsoluteFill>
   );
 };
