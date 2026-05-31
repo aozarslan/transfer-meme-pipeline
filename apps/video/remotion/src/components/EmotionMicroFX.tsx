@@ -59,18 +59,19 @@ const PanicSweat: React.FC<{ frame: number }> = ({ frame }) => (
 
 const HeartFloat: React.FC<{ frame: number }> = ({ frame }) => (
   <>
-    {Array.from({ length: 5 }).map((_, i) => {
-      const t = ((frame + i * 16) % 80) / 80;
+    {Array.from({ length: 7 }).map((_, i) => {
+      const t = ((frame + i * 12) % 80) / 80;
       return (
         <div
           key={i}
           style={{
             position: "absolute",
-            left: `${20 + i * 15}%`,
-            top: `${80 - t * 70}%`,
-            fontSize: 60 - t * 20,
+            left: `${15 + i * 12}%`,
+            top: `${80 - t * 75}%`,
+            fontSize: 90 - t * 25,                       // %50 büyük (60→90)
             opacity: 1 - t,
-            transform: `rotate(${Math.sin(t * 6) * 15}deg)`,
+            transform: `rotate(${Math.sin(t * 6) * 25}deg) scale(${1 + Math.sin(t * Math.PI) * 0.3})`,
+            filter: "drop-shadow(0 4px 12px rgba(255, 50, 80, 0.6))",
           }}
         >❤️</div>
       );
