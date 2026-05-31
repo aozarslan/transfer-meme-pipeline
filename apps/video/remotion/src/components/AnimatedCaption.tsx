@@ -76,9 +76,10 @@ export const AnimatedCaption: React.FC<AnimatedCaptionProps> = ({
           fps,
           config: { damping: 11, stiffness: 180 },
         });
-        const scale = interpolate(popProgress, [0, 1], [0.4, isActive ? activeBoost : 1.0]);
+        // TikTok stili — aktif kelime daha agresif pop
+        const scale = interpolate(popProgress, [0, 1], [0.4, isActive ? activeBoost * 1.15 : 1.0]);
         const opacity = interpolate(localFrame, [0, 4], [0, 1], { extrapolateRight: "clamp" });
-        const lift = isActive ? (emphasized ? -16 : -8) : 0;
+        const lift = isActive ? (emphasized ? -24 : -12) : 0;
 
         // Renkler: aktif sarı + glow, geçmiş hafif soluk, gelecek yok
         const color = isActive ? accentColor : isPast ? "#e6e6e6" : "#fff";
