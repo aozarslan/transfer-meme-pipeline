@@ -208,22 +208,43 @@ const HikayeScene: React.FC<{
   const isOutro = scene.scene_type === "outro";
 
   const cameraScale = (() => {
-    // Twist: dramatik close-up zoom
     if (isTwist) return interpolate(camProgress, [0, 1], [1.0, 1.25]);
-    // Climax: agresif push-in
     if (isClimax) return interpolate(camProgress, [0, 1], [1.08, 1.20]);
-    // Outro: zoom-out (kapanış)
     if (isOutro) return interpolate(camProgress, [0, 1], [1.10, 0.95]);
-    // Camera prop varsa onu kullan
     if (scene.camera === "close") return interpolate(camProgress, [0, 1], [1.05, 1.18]);
     if (scene.camera === "wide") return interpolate(camProgress, [0, 1], [1.0, 1.03]);
     if (scene.camera === "tracking") return interpolate(camProgress, [0, 1], [1.02, 1.08]);
+    // YENİ SHOT TYPES
+    if (scene.camera === "dolly_left" || scene.camera === "dolly_right") return interpolate(camProgress, [0, 1], [1.05, 1.10]);
+    if (scene.camera === "crane_up") return interpolate(camProgress, [0, 1], [1.15, 0.95]); // yukarı çıkarken küçülür
+    if (scene.camera === "crane_down") return interpolate(camProgress, [0, 1], [0.95, 1.15]);
+    if (scene.camera === "dutch_tilt") return interpolate(camProgress, [0, 1], [1.05, 1.12]);
+    if (scene.camera === "slow_zoom") return interpolate(camProgress, [0, 1], [1.0, 1.30]); // yavaş büyük zoom
+    if (scene.camera === "whip_pan") return interpolate(camProgress, [0, 1], [1.0, 1.05]);
     return interpolate(camProgress, [0, 1], [1.02, 1.10]);  // medium default
   })();
-  // Tracking camera VEYA outro → yatay pan
+  // Yatay pan (X) + dikey pan (Y) + tilt (rotation Z) — 6 yeni shot type
   const cameraPanX = (() => {
-    if (isOutro) return interpolate(camProgress, [0, 1], [0, 60]);  // dolly out
-    if (scene.camera === "tracking") return interpolate(camProgress, [0, 1], [-30, 30]);
+    if (isOutro) return interpolate(camProgress, [0, 1], [0, 60]);
+    if (scene.camera === "tracking") return interpolate(camProgress, [0, 1], [-50, 50]); // karakter takip
+    if (scene.camera === "dolly_left") return interpolate(camProgress, [0, 1], [80, -80]);    // sağdan sola kayar
+    if (scene.camera === "dolly_right") return interpolate(camProgress, [0, 1], [-80, 80]);   // soldan sağa kayar
+    if (scene.camera === "whip_pan") {
+      // Hızlı pan ilk 25 frame'de büyük kayma, sonra durur
+      return interpolate(frame, [0, 12, 25], [200, 30, 0], { extrapolateRight: "clamp" });
+    }
+    return 0;
+  })();
+  // Yeni: dikey pan (Y) — crane shot için
+  const cameraPanY = (() => {
+    if (scene.camera === "crane_up") return interpolate(camProgress, [0, 1], [80, -40]); // aşağıdan yukarı çıkar
+    if (scene.camera === "crane_down") return interpolate(camProgress, [0, 1], [-40, 80]);
+    return 0;
+  })();
+  // Yeni: kamera rotasyonu (dutch tilt için)
+  const cameraTilt = (() => {
+    if (scene.camera === "dutch_tilt") return interpolate(camProgress, [0, 1], [0, 6]); // 6° eğim
+    if (isClimax) return interpolate(camProgress, [0, 1], [0, 3]); // dramatik anlarda hafif eğim
     return 0;
   })();
   // Kamera shake KAPALI — kullanıcı isteği üzerine ekran sallanması yok
@@ -242,7 +263,8 @@ const HikayeScene: React.FC<{
         opacity,
         transform: `
           scale(${cameraScale * entryZoom})
-          translate(${cameraPanX + cameraShakeX}px, ${cameraShakeY}px)
+          translate(${cameraPanX + cameraShakeX}px, ${cameraPanY + cameraShakeY}px)
+          rotate(${cameraTilt}deg)
         `,
         transformOrigin: "center 50%",
       }}

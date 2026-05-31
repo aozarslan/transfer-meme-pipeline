@@ -34,7 +34,13 @@ export const LocationBackground: React.FC<Props> = ({ location, accentColor }) =
 };
 
 // === OFİS — koyu lacivert + altın aksanlı ===
-const OfisBg: React.FC<{ accent?: string }> = ({ accent = "#fbbf24" }) => (
+const OfisBg: React.FC<{ accent?: string }> = ({ accent = "#fbbf24" }) => {
+  const frame = useCurrentFrame();
+  // Monitor flicker — sürekli text güncelleme hissi
+  const monitorBright = 0.85 + 0.15 * Math.sin(frame / 8);
+  // Kahve buharı yukarı çıkar
+  const steamY = (frame * 2) % 60;
+  return (
   <svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
     <defs>
       <linearGradient id="ofis-grad" x1="0" y1="0" x2="0" y2="1">
@@ -135,8 +141,25 @@ const OfisBg: React.FC<{ accent?: string }> = ({ accent = "#fbbf24" }) => (
       <rect x="15" y="27" width="40" height="10" fill="#fff" />
       <rect x="15" y="49" width="40" height="10" fill="#fff" />
     </g>
+
+    {/* Monitor flicker — yanıp sönüyor */}
+    <rect
+      x={80}
+      y={H - 400}
+      width="220"
+      height="160"
+      fill={accent}
+      opacity={monitorBright * 0.15}
+    />
+
+    {/* Kahve buharı — yukarı çıkan duman */}
+    <g opacity="0.4" transform={`translate(${W / 2 - 30}, ${H - 380 - steamY})`}>
+      <ellipse cx="0" cy="0" rx="15" ry="20" fill="#fff" opacity={1 - steamY / 60} />
+      <ellipse cx="20" cy="-10" rx="12" ry="18" fill="#fff" opacity={1 - steamY / 60} />
+    </g>
   </svg>
-);
+  );
+};
 
 // === STADYUM — yeşil saha + tribün + spot ışıklar ===
 const StadyumBg: React.FC = () => {
@@ -159,27 +182,46 @@ const StadyumBg: React.FC = () => {
       {/* Üst tribün — koyu sıralar */}
       <rect x="0" y="0" width={W} height={H * 0.42} fill="url(#stad-stand)" />
 
-      {/* Tribün seyirci silüetleri — 3 sıra noktalar */}
-      <g opacity="0.6">
+      {/* Tribün seyirci silüetleri + MEXICAN WAVE — sıra sıra zıplar */}
+      <g opacity="0.7">
         {[0.08, 0.18, 0.28].map((rowY, rowIdx) => (
           <g key={rowIdx}>
             {Array.from({ length: 36 }).map((_, i) => {
-              // Hafif renk varyasyon (kırmızı/sarı seyirciler)
               const colors = ["#a83232", "#fbbf24", "#3261a8", "#a83232", "#3a8a32", "#fbbf24"];
               const colorIdx = (i + rowIdx * 7) % colors.length;
+              // MEXICAN WAVE — sola doğru ilerleyen dalga
+              const wavePhase = (frame - i * 1.5) % 60;
+              const isJumping = wavePhase > 0 && wavePhase < 20;
+              const jumpHeight = isJumping ? Math.sin((wavePhase / 20) * Math.PI) * 18 : 0;
               return (
                 <circle
                   key={i}
                   cx={30 + i * (W / 36)}
-                  cy={H * rowY + (i % 3) * 6}
-                  r="11"
+                  cy={H * rowY + (i % 3) * 6 - jumpHeight}
+                  r={isJumping ? 13 : 11}
                   fill={colors[colorIdx]}
-                  opacity={0.4 + (i % 3) * 0.2}
+                  opacity={0.4 + (i % 3) * 0.2 + (isJumping ? 0.2 : 0)}
                 />
               );
             })}
           </g>
         ))}
+      </g>
+
+      {/* Tribün bayrakları — dalga gibi sallanır */}
+      <g opacity="0.45">
+        {[0.1, 0.35, 0.6, 0.85].map((x, i) => {
+          const sway = Math.sin((frame + i * 12) / 10) * 8;
+          return (
+            <g key={`flag${i}`} transform={`translate(${W * x}, ${H * 0.04})`}>
+              <line x1="0" y1="0" x2="0" y2="50" stroke="#1a1410" strokeWidth="2" />
+              <path
+                d={`M0,0 L${30 + sway},${5 + sway * 0.3} L${30 + sway},${25 + sway * 0.3} L0,30 Z`}
+                fill={i % 2 === 0 ? "#fbbf24" : "#a83232"}
+              />
+            </g>
+          );
+        })}
       </g>
 
       {/* Skor tabelası — sağ üst */}
@@ -591,18 +633,17 @@ const SokakBg: React.FC = () => {
         />
       ))}
 
-      {/* Park edilmiş araba silüetleri */}
+      {/* Park edilmiş araba silüetleri + farı yanıp söner */}
       <g transform={`translate(${W * 0.05}, ${H * 0.78})`} opacity="0.65">
         <rect x="0" y="20" width="180" height="40" rx="4" fill="#0a0810" />
         <path d="M30,20 L40,0 L140,0 L160,20 Z" fill="#0a0810" />
-        {/* Pencereler */}
         <rect x="55" y="5" width="35" height="14" fill="#1a253a" />
         <rect x="100" y="5" width="35" height="14" fill="#1a253a" />
-        {/* Tekerler */}
         <circle cx="35" cy="62" r="14" fill="#1c1917" />
         <circle cx="145" cy="62" r="14" fill="#1c1917" />
-        {/* Far */}
-        <circle cx="175" cy="35" r="4" fill="#fef9c3" />
+        {/* Far — pulse animasyon */}
+        <circle cx="175" cy="35" r={4 + Math.sin(frame / 8) * 1.5} fill="#fef9c3" opacity={0.8 + 0.2 * Math.sin(frame / 8)} />
+        <circle cx="175" cy="35" r="20" fill="#fef9c3" opacity={0.15 + 0.1 * Math.sin(frame / 8)} />
       </g>
 
       <g transform={`translate(${W * 0.7}, ${H * 0.78})`} opacity="0.6">

@@ -254,9 +254,36 @@ Eğer karakter yabancıysa (Bernardo Silva, Mauro Icardi, vb.):
 
 Türk karakterler için: `language: "tr"`, `subtitle_tr` boş.
 
-# KAMERA AÇISI
-`camera`: "wide" (geniş plan) | "medium" (göğüsten) | "close" (yakın yüz) | "tracking" (takip).
-Sahneden sahneye DEĞİŞSİN — sinematik his.
+# 🎥 KAMERA AÇISI — KISA FİLM ÇEŞİTLİLİĞİ ZORUNLU
+`camera` alanı her sahnede FARKLI olmalı. Mevcut + YENİ tipler:
+
+KLASIK PLANLAR:
+- "wide"         — geniş plan, tüm vücut + lokasyon
+- "medium"       — göğüsten yukarı plan
+- "close"        — yakın yüz, intim drama
+
+HAREKETLİ KAMERA (yeni — bunlardan en az 3 sahnede kullan):
+- "tracking"     — karakteri sağa-sola takip eder (YÜRÜME sahneleri)
+- "dolly_left"   — kamera sağdan sola kayar (gizli geliş hissi)
+- "dolly_right"  — kamera soldan sağa kayar (ifşa hissi)
+- "crane_up"     — aşağıdan yukarıya yükselir (epic anlar, outro)
+- "crane_down"   — yukarıdan aşağıya iner (giriş, sürpriz)
+- "dutch_tilt"   — eğik kamera (gerilim, şaşkınlık, drama)
+- "slow_zoom"    — yavaş yakınlaşma (suspense)
+- "whip_pan"     — hızlı yatay kayma (sahne başı dramatic)
+
+# ZORUNLU KOMBİNASYONLAR
+- Sahne 1 (intro): "whip_pan" veya "crane_down" (dikkat çekici giriş)
+- Walk sahneleri: "tracking" (karakter yürürken kamera takip)
+- Climax sahnesi: "dutch_tilt" (gerilim)
+- Twist sahnesi: "slow_zoom" (suspense)
+- Outro sahnesi: "crane_up" (epic kapanış)
+- Telefon sahneleri: "close" (intim)
+- Para/banka sahnesi: "dolly_right" (zenginlik ifşası)
+
+# SAHNE BAŞINA KARAKTER POZİSYONU
+HER SAHNE FARKLI KAMERA. 8 sahnede en az 5 farklı camera tipi olsun.
+Aynı camera arka arkaya GELMESİN (medium-medium hayır, medium-tracking VAR).
 
 # ÖRNEK AKIŞ (Bernardo Silva → Arabistan)
 

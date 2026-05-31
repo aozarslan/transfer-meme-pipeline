@@ -22,11 +22,24 @@ export function useActionTransform(action?: Action | null): string {
 
   switch (action) {
     case "yuruyor": {
-      // Yürüme: hafif zıplama + hafif sallanma + sağa doğru ilerleme
-      const bob = Math.abs(Math.sin(frame / 4)) * 18;
-      const sway = Math.sin(frame / 4) * 4;
-      const forward = interpolate(frame, [0, 60], [0, 40], { extrapolateRight: "clamp" });
-      return `translate(${forward + sway}px, ${-bob}px) rotate(${sway * 0.5}deg)`;
+      // GERÇEK YÜRÜME: sahne içinde tam yol kateder (sol→sağ veya sağ→sol)
+      // Doğal walk cycle: step bounce + arm swing rhythm
+      // 90 frame'de -250 → +250 px geçer (sahnenin ~%50'sini kateder)
+      const stepFreq = 5;  // her 5 frame'de bir adım
+      const bob = Math.abs(Math.sin(frame / stepFreq)) * 14;  // doğal step bounce
+      const lean = Math.sin(frame / stepFreq) * 2;             // omuz salınımı
+      // 60 frame'de 0 → +250 (sahnenin %40'ı civar mesafe). Sonra durur.
+      // Sahne ortasında karakter yürüyor → 60 frame'lik mini yürüyüş
+      const forward = interpolate(frame, [0, 90], [-50, 200], { extrapolateRight: "clamp" });
+      return `translate(${forward}px, ${-bob}px) rotate(${lean}deg)`;
+    }
+    case "kosuyor": {
+      // KOŞMA — daha hızlı + daha geniş
+      const stepFreq = 3;
+      const bob = Math.abs(Math.sin(frame / stepFreq)) * 22;
+      const lean = Math.sin(frame / stepFreq) * 3;
+      const forward = interpolate(frame, [0, 60], [-100, 350], { extrapolateRight: "clamp" });
+      return `translate(${forward}px, ${-bob}px) rotate(${lean}deg)`;
     }
     case "telefonda": {
       // Hafif yana eğilme + minik nefes
@@ -40,10 +53,12 @@ export function useActionTransform(action?: Action | null): string {
       return `translateY(${punch}px) rotate(${rot}deg)`;
     }
     case "valiz_cekiyor": {
-      // Yürüme + eğik
-      const bob = Math.abs(Math.sin(frame / 5)) * 12;
-      const sway = Math.sin(frame / 5) * 3;
-      return `translateY(${-bob}px) rotate(-4deg) translateX(${sway}px)`;
+      // Valizle yürüme — eğik + ilerleme
+      const stepFreq = 6;
+      const bob = Math.abs(Math.sin(frame / stepFreq)) * 10;
+      const lean = Math.sin(frame / stepFreq) * 2;
+      const forward = interpolate(frame, [0, 90], [-30, 180], { extrapolateRight: "clamp" });
+      return `translate(${forward}px, ${-bob}px) rotate(${-4 + lean}deg)`;
     }
     case "ucaga_biniyor": {
       // Yukarı doğru hareket
