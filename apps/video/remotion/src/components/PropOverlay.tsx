@@ -14,13 +14,15 @@ export const PropOverlay: React.FC<Props> = ({ prop }) => {
   if (!prop) return null;
 
   const fadeIn = interpolate(frame, [0, 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const bob = Math.sin(frame / 8) * 8;
-  const pop = spring({ frame, fps, config: { damping: 12 } });
+  // Daha agresif bob — props canlı görünsün
+  const bob = Math.sin(frame / 8) * 14;
+  const wobble = Math.sin(frame / 5) * 3;
+  const pop = spring({ frame, fps, config: { damping: 10, stiffness: 180 } });
 
   const common: React.CSSProperties = {
     position: "absolute",
     opacity: fadeIn,
-    transform: `translateY(${bob}px) scale(${pop})`,
+    transform: `translateY(${bob}px) translateX(${wobble}px) scale(${pop})`,
     pointerEvents: "none",
   };
 
