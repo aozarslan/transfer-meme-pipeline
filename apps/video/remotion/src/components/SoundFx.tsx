@@ -123,6 +123,35 @@ export const AutoSceneSfx: React.FC<{ scene: Scene }> = ({ scene }) => {
         <SfxWhoosh atFrame={5} volume={0.4} />
       )}
 
+      {/* YÜRÜYOR → ritmik adım sesleri (4 whoosh, walk cycle ile senkron) */}
+      {action === "yuruyor" && (
+        <>
+          <SfxWhoosh atFrame={10} volume={0.18} />
+          <SfxWhoosh atFrame={25} volume={0.18} />
+          <SfxWhoosh atFrame={40} volume={0.18} />
+          <SfxWhoosh atFrame={55} volume={0.18} />
+        </>
+      )}
+      {action === "kosuyor" && (
+        <>
+          <SfxWhoosh atFrame={6} volume={0.25} />
+          <SfxWhoosh atFrame={14} volume={0.25} />
+          <SfxWhoosh atFrame={22} volume={0.25} />
+          <SfxWhoosh atFrame={30} volume={0.25} />
+          <SfxBoom atFrame={45} volume={0.3} />
+        </>
+      )}
+
+      {/* TELEFONDA → tek ring giriş + intim atmosfer */}
+      {action === "telefonda" && (
+        <SfxDing atFrame={3} volume={0.5} />
+      )}
+
+      {/* EL SIKIŞIYOR / İMZA → kısa ding (anlaşma) */}
+      {(action === "el_sikisiyor" || action === "imza_atiyor") && (
+        <SfxDing atFrame={18} volume={0.5} />
+      )}
+
       {/* Uçağa biniyor → boom + whoosh (kalkış) */}
       {action === "ucaga_biniyor" && (
         <>

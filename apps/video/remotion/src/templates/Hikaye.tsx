@@ -223,14 +223,19 @@ const HikayeScene: React.FC<{
     if (scene.camera === "whip_pan") return interpolate(camProgress, [0, 1], [1.0, 1.05]);
     return interpolate(camProgress, [0, 1], [1.02, 1.10]);  // medium default
   })();
-  // Yatay pan (X) + dikey pan (Y) + tilt (rotation Z) — 6 yeni shot type
+  // Yatay pan (X) + dikey pan (Y) + tilt (rotation Z)
+  const isWalkAction = scene.action === "yuruyor" || scene.action === "kosuyor" || scene.action === "valiz_cekiyor";
   const cameraPanX = (() => {
     if (isOutro) return interpolate(camProgress, [0, 1], [0, 60]);
-    if (scene.camera === "tracking") return interpolate(camProgress, [0, 1], [-50, 50]); // karakter takip
-    if (scene.camera === "dolly_left") return interpolate(camProgress, [0, 1], [80, -80]);    // sağdan sola kayar
-    if (scene.camera === "dolly_right") return interpolate(camProgress, [0, 1], [-80, 80]);   // soldan sağa kayar
+    if (scene.camera === "tracking") {
+      // TRACKING + WALKING SENKRON: kamera karakterle aynı yöne kayar
+      // Walking 90 frame'de -50→+200 hareket eder. Kamera -30→+120 paralel.
+      if (isWalkAction) return interpolate(frame, [0, 90], [-30, 120], { extrapolateRight: "clamp" });
+      return interpolate(camProgress, [0, 1], [-50, 50]);
+    }
+    if (scene.camera === "dolly_left") return interpolate(camProgress, [0, 1], [80, -80]);
+    if (scene.camera === "dolly_right") return interpolate(camProgress, [0, 1], [-80, 80]);
     if (scene.camera === "whip_pan") {
-      // Hızlı pan ilk 25 frame'de büyük kayma, sonra durur
       return interpolate(frame, [0, 12, 25], [200, 30, 0], { extrapolateRight: "clamp" });
     }
     return 0;

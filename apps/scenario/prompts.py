@@ -318,9 +318,10 @@ subtitle_tr: "İstanbul mu? Belki başka hayatta."
 
 → Bu senaryoda: 5 farklı mekân, 7 farklı aksiyon, 3 farklı dil, twist son.
 
-# UZUNLUK — HİKAYE FARKLI
-- 45-75 saniye toplam. **MİNİMUM 8 SAHNE, ideal 8-10**. Her sahne 4-6 saniye.
-- duration_seconds: 45-75 arası.
+# UZUNLUK — KISA FİLM SEVİYESİ
+- **55-75 saniye toplam**. **MİNİMUM 10 SAHNE, ideal 10-12**. Her sahne 4-6 saniye.
+- duration_seconds: 55-75 arası.
+- Daha çok sahne = daha çok kamera çeşitliliği + olay örgüsü zenginliği.
 - ZORUNLU: En az 5 FARKLI mekân kullan (ofis, telefon, restoran/ev gibi
   iç mekânlardan çık → havaalanı, uçak, banka gibi DRAMATİK MEKÂNLAR koy).
 - ZORUNLU: Hikaye finalde HAREKET içersin — karakter bir yere gidiyor,

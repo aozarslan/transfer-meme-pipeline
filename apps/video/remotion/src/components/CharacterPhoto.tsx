@@ -578,18 +578,25 @@ const FaceAnimationLayer: React.FC<FaceAnimationLayerProps> = ({
   // sin(t * 0.5) > 0.92 → blink (yaklaşık 4-5 sn aralık)
   const blinkPhase = Math.sin(frame * 0.045);
   const blinking = blinkPhase > 0.92;
-  // Şaşkın emotion'da gözler büyük
-  const surpriseEyes = emotion === "şaşkın" ? 1.15 : 1.0;
+  // YÜZDIFADESİ GÜÇLENDİRİLDİ — emotion'a göre belirgin değişim
+  const surpriseEyes =
+    emotion === "şaşkın" ? 1.35 :          // %35 büyük göz (çene düşmesi anı)
+    emotion === "dramatik" ? 1.20 :        // %20 büyük (gerilim)
+    emotion === "sinirli" ? 0.75 :         // %25 küçük (kısık göz)
+    emotion === "alaycı" ? 0.85 :          // %15 küçük (sırıtış)
+    emotion === "hararetli" ? 1.10 :       // hafif büyük
+    1.0;
   // facepalm gesture → gözler kapalı (kendine kızıyor)
   const eyesClosed = gesture === "facepalm";
   const eyeScale = eyesClosed ? 0.05 : (blinking ? 0.08 : surpriseEyes);
 
-  // --- BROW MOVEMENT ---
-  // Emotion'a göre kaş yukarı/aşağı + amplitude'e göre konuşurken dinamik
+  // --- BROW MOVEMENT — DAHA AGRESİF (Family Guy stili) ---
   const browBaseY = (() => {
-    if (emotion === "sinirli" || gesture === "facepalm") return 3;   // aşağı
-    if (emotion === "şaşkın" || emotion === "dramatik") return -5;   // yukarı
-    if (emotion === "alaycı") return -2;                              // hafif yukarı (alaycı kaş)
+    if (emotion === "sinirli" || gesture === "facepalm") return 6;   // çok aşağı (kaş çatık)
+    if (emotion === "şaşkın" || emotion === "dramatik") return -10;  // yüksek (çene düşmesi)
+    if (emotion === "alaycı") return -4;                              // sırıtış kaşı
+    if (emotion === "hararetli") return 4;                            // düşük (öfke)
+    if (emotion === "hüzünlü") return 3;                              // hüzünlü iniş
     return 0;
   })();
   // Konuşma vurgusunda kaş hafif kalkıyor

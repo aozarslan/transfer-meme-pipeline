@@ -41,9 +41,9 @@ export const GroupListeners: React.FC<Props> = ({ listenerImageUrls, listenerNam
         {listenerImageUrls.slice(0, count).map((url, i) => {
           // Subtle idle bob — her karakter farklı faz
           const bob = Math.sin(frame * 0.08 + i * 1.4) * 3;
-          // Her karakter farklı boyut (perspektif)
-          const sizeFactor = i === 1 ? 1.1 : 0.95;
-          const opacity = i === 1 ? 0.6 : 0.45;  // ortadaki en parlak
+          // BÜYÜTÜLDÜ — multi-character tek planda daha net görünür (M2 → D iyileştirme)
+          const sizeFactor = i === 1 ? 1.4 : 1.15;  // 220 → 308 / 253 px
+          const opacity = i === 1 ? 0.85 : 0.7;     // daha belirgin
           return (
             <div
               key={i}
@@ -52,7 +52,7 @@ export const GroupListeners: React.FC<Props> = ({ listenerImageUrls, listenerNam
                 width: 220 * sizeFactor,
                 height: 220 * sizeFactor,
                 transform: `translateY(${bob}px)`,
-                filter: `blur(${i === 1 ? 0 : 2}px) brightness(0.85)`,
+                filter: `blur(${i === 1 ? 0 : 1}px) brightness(0.95)`,
                 opacity,
               }}
             >
