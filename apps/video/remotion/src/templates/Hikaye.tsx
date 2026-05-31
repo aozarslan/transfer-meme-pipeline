@@ -82,9 +82,9 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
-      {/* BGM tüm video boyunca düşük seviyede */}
+      {/* BGM — sahne dinamiğine uygun, hafif yükseltildi */}
       {props.bgm_url && (
-        <Audio src={staticFile(props.bgm_url)} volume={props.bgm_volume ?? 0.05} loop />
+        <Audio src={staticFile(props.bgm_url)} volume={props.bgm_volume ?? 0.09} loop />
       )}
 
       {/* Hook banner ilk saniyelerde */}

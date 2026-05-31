@@ -318,10 +318,28 @@ subtitle_tr: "İstanbul mu? Belki başka hayatta."
 
 → Bu senaryoda: 5 farklı mekân, 7 farklı aksiyon, 3 farklı dil, twist son.
 
-# UZUNLUK — KISA FİLM SEVİYESİ
-- **55-75 saniye toplam**. **MİNİMUM 10 SAHNE, ideal 10-12**. Her sahne 4-6 saniye.
+# UZUNLUK — KISA FİLM SEVİYESİ (MUTLAKA UYGULA)
+- **55-75 saniye toplam**. **MİNİMUM 10 SAHNE (10-12 arası)**. Her sahne 4-6 saniye.
 - duration_seconds: 55-75 arası.
+- ⛔ 8 sahne YETERSİZ — minimum 10 sahne ZORUNLU. Schema bunu kontrol eder.
 - Daha çok sahne = daha çok kamera çeşitliliği + olay örgüsü zenginliği.
+
+# 🎭 KARAKTER ÇEŞİTLİLİĞİ — ZORUNLU
+**EN AZ 7 FARKLI KARAKTER kullan** (10 sahnede tekrar olabilir ama farklı sesler):
+- Ana figürler (3-4): haberin kahramanı + 2-3 antagonist (başkanlar, hocalar)
+- Yardımcı figürler (3-4) — bunlardan SEÇ:
+  - "Şaşkın Taraftar" (sokakta tepki veren amele/forma satıcısı)
+  - "Mahalle Annesi" (komşu kadın, geleneksel görüşler)
+  - "Genç Taraftar" (umutlu kombineci, sosyal medya)
+  - "Arap Yatırımcı" (Suudi para zenginliği)
+  - "Şeyh Al-Mansour" (Al-Hilal scout)
+  - "Jorge Mendes" (menajer)
+  - "Sadettin Saran" (Fenerbahçe başkan adayı)
+
+# CHARACTER MIX KURALI
+Aynı karakter ardışık 3 sahnede kalmasın. Mix iyi yap:
+- Ali Koç → Şaşkın Taraftar reaksiyon → Mourinho → Mahalle Annesi yorumu
+- Bu drama hissini katlar (kuş bakışı + mahalle yorumu)
 - ZORUNLU: En az 5 FARKLI mekân kullan (ofis, telefon, restoran/ev gibi
   iç mekânlardan çık → havaalanı, uçak, banka gibi DRAMATİK MEKÂNLAR koy).
 - ZORUNLU: Hikaye finalde HAREKET içersin — karakter bir yere gidiyor,
@@ -483,10 +501,11 @@ Final ironi olsun: kazanan ŞAŞIRMIŞ, kaybeden RAHATLAMIŞ olsun.
 HIKAYE_JSON_SCHEMA = """
 {
   "title": "string (kısa, vurucu Türkçe başlık)",
-  "hook": "string (açılış cümlesi)",
+  "hook": "string (açılış cümlesi, dramatik 1 cümle)",
   "story_setup": "string (1-2 cümle hikâye özeti)",
-  "duration_seconds": "integer (30-60 arası)",
+  "duration_seconds": "integer (55-75 arası, MUTLAKA bu aralıkta)",
   "scenes": [
+    "// MİNİMUM 10 SAHNE, ideal 10-12 sahne — SCHEMA ZORUNLU",
     {
       "scene_id": "integer",
       "character": "string",
@@ -496,7 +515,7 @@ HIKAYE_JSON_SCHEMA = """
       "location": "ofis|stadyum|telefon|havaalani|ucak|ev|restoran|banka|sokak|rop",
       "action": "konusuyor|telefonda|yuruyor|para_sayiyor|valiz_cekiyor|ucaga_biniyor|el_sikisiyor|masa_yumrukluyor|oturuyor|facepalm|imza_atiyor",
       "prop": "string (opsiyonel: para_destesi|telefon|sozlesme|valiz|kahve|pasaport|ucak_bileti)",
-      "camera": "wide|medium|close|tracking",
+      "camera": "wide|medium|close|tracking|dolly_left|dolly_right|crane_up|crane_down|dutch_tilt|slow_zoom|whip_pan",
       "duration_ms": "integer (3000-6000)",
       "emotion": "dramatik|alaycı|hüzünlü|hararetli|sakin|şaşkın|sinirli|tutkulu",
       "gesture": "nod|shake|point|shrug|raise-fist|facepalm|laugh|head_turn|wave|shoulder_shake|throw|sit_down|stand_up|eye_roll|head_back|shocked|panic",

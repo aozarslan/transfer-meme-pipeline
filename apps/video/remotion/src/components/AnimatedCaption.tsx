@@ -27,7 +27,8 @@ export const AnimatedCaption: React.FC<AnimatedCaptionProps> = ({
   emphasized = false,
   baseFontSize,
 }) => {
-  const fontSize = baseFontSize || (emphasized ? 80 : 64);
+  // TikTok stili — daha büyük font, kalın stroke
+  const fontSize = baseFontSize || (emphasized ? 88 : 72);
   const activeBoost = emphasized ? 1.15 : 1.08;
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -102,8 +103,8 @@ export const AnimatedCaption: React.FC<AnimatedCaptionProps> = ({
               lineHeight: 1,
               letterSpacing: 0.5,
               textShadow: glow,
-              WebkitTextStroke: `${emphasized ? 4 : 3}px ${stroke}`,
-              filter: isActive ? "drop-shadow(0 6px 12px rgba(0,0,0,0.7))" : "drop-shadow(0 3px 6px rgba(0,0,0,0.6))",
+              WebkitTextStroke: `${emphasized ? 5 : 4}px ${stroke}`,
+              filter: isActive ? "drop-shadow(0 8px 16px rgba(0,0,0,0.8))" : "drop-shadow(0 4px 8px rgba(0,0,0,0.7))",
               transition: "color 80ms linear",
             }}
           >
