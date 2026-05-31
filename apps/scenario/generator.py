@@ -138,6 +138,14 @@ def generate_scenario(
             quality_overall = quality.overall
             quality_feedback = quality.feedback
 
+        # MIN SAHNE penalty — HIKAYE şablonu için 10 sahne ZORUNLU
+        # 10'un altında her sahne için 1.5 puan ceza → auto-regen tetikler
+        scene_count = len(parsed.get("scenes", []))
+        if template == ScenarioTemplate.HIKAYE and scene_count < 10:
+            penalty = (10 - scene_count) * 1.5
+            quality_overall = max(0, quality_overall - penalty)
+            log.info(f"  ⚠ HIKAYE sahne sayısı={scene_count} < 10 → penalty -{penalty:.1f}")
+
         # En iyi sonucu tut
         if quality_overall > best_score:
             if best_scenario is not None:

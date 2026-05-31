@@ -17,10 +17,10 @@ export const HookBanner: React.FC<HookBannerProps> = ({
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // 3 SANİYE (90 frame) hook banner — drama setup
-  if (frame > 90) return null;
+  // 4 SANİYE (120 frame) hook banner — dramatic intro kart
+  if (frame > 120) return null;
 
-  const opacity = interpolate(frame, [0, 10, 75, 90], [0, 1, 1, 0], {
+  const opacity = interpolate(frame, [0, 12, 100, 120], [0, 1, 1, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
