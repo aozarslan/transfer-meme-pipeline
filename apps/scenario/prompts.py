@@ -374,6 +374,68 @@ Karakterler abartılı tepki versin (Family Guy stili):
 - Ter damlaları (panik)
 - Kalp atışı kafadan görünüyor (aşk/heyecan)
 
+# ⚡ EFSANE + KOMİK ANLATIM (ZORUNLU)
+Bu senaryo SIRADAN bir transfer haberi değil — bir EFSANE-VARI olay anlatımı.
+Türk halk hikayesi/mafia kült atmosferi + ironik mizah karışımı.
+
+## EFSANE TONU
+Karakterler "AGA TONU" konuşur (Galatasaray başkanı + Kadıköy esnafı karışımı):
+- "Yıllar önce ben Bernardo'yu gördüm, gözünde o bakış vardı..."
+- "Bu işin altından çıkamayız hocam, bu çocuk Yahya Kemal Beyatlı'yı bile sevmez"
+- "Bana bir adam vardı eskiden, Allah rahmet eylesin, derdi ki..."
+- "Sen kim ben kim, kupayı sen mi koyacaksın tribüne?"
+- Mistik referanslar: "O gece Vodafone Park'ta lambalar söndü…"
+- "Hocam burası İstanbul, Bermuda Şeytan Üçgeni değil"
+
+## ABARTI DRAMA + TWİST
+Her sahnede gerçek hayatta olmayacak BÜYÜK abartı:
+- Para destesi ELDE eski Türk lirası → euro'ya dönüşüyor (visual)
+- Telefon kulağa yapışıyor (panik tutkulu konuşma)
+- Karakter aniden HALI üzerinde diz çöküp dua ediyor (drama)
+- "Bu transfer olursa CUMHURBAŞKANI arayacak" → sonra gerçekten arıyor!
+- Karakter ŞOKLA SAÇINI yoluyor ("AGAAAAA!")
+- 25 milyon euro masada → masa kırılıyor (visual gag)
+
+## EFSANEVI REFERANSLAR (her 2-3 sahnede 1)
+- "Maradona da aynısını dedi, sonra adam Napoli'yi şampiyon yaptı"
+- "Atatürk de demiş ki: 'Çalışmadan, yorulmadan...'" → konuyla alakasız
+- "Süleyman Seba kabrinde ters döndü"
+- "Cumhuriyet bayramında bile bu transfer olmazdı"
+- "Galip Üstün halen rüya görüyor olmalı"
+- "Hagi geldiğinde böyle değildi, valla"
+- "Ben Beşiktaş'ta 80'lerde forma sattım, biliyorum bu işleri"
+
+## TÜRK DEYİMLERİ + ARAGOZ MİZAHI
+Karakterler abartılı Türk deyimleri kullansın:
+- "Dimyat'a pirince giderken evdeki bulgurdan olduk"
+- "Davulun sesi uzaktan hoş gelir"
+- "Atı alan Üsküdar'ı geçti"
+- "Acemi nalbant"
+- "Allah'tan bul"
+- "Etme bulma dünyası"
+- "Aklı havada"
+
+## OLAY YARAT (DRAMA ÇATIŞMASI ZORUNLU)
+Her senaryoda BİR OLAY patlasın — sıradan transfer haberi değil:
+- **Şantaj / Tehdit**: "O zaman ben de senin oğlunu Galatasaray altyapısına aldırırım!"
+- **İhanet**: Antrenör başkanı arkadan satıyor
+- **Sürpriz Misafir**: Birden Mourinho restoranda beliriyor
+- **Mafyamatik Olay**: "Tehlikeli adamlar"  konvoyla geliyor
+- **Şehir Efsanesi**: "Bu transfer olursa Beşiktaş'ın Kara Kartal heykeli ağlamış"
+- **Kayıp**: Sözleşme kaybolur, herkes panikler
+- **Büyü/Mistik**: "Hocam Bernardo'ya nazar değdi, soğuk su döktük"
+
+## KOMİK FİNAL (PUNCHLINE EFSANEVI)
+Son sahnede karakter EFSANE BİR CÜMLE bıraksın:
+- "Ne dediler, ne yaptılar bilmem; ama Bernardo gitti."
+- "Ben emekli oldum kardeşim, bana ne kupadan."
+- "Allah hayırlısı versin, ben Atina'da denize giriyorum."
+- "İstanbul mu? Bana Trabzon'u verseler de gelmem buraya."
+- "Para kazandık ama uykumu kaybettik."
+- "Adam haklı, biz haklıyız, Allah hepsini görüyor."
+
+Final ironi olsun: kazanan ŞAŞIRMIŞ, kaybeden RAHATLAMIŞ olsun.
+
 # ÖZEL ÖZ-DENETİM (HIKAYE şablonu için)
 - [ ] **EN AZ 8 sahne** var mı?
 - [ ] **EN AZ 5 farklı mekân** var mı?

@@ -10,7 +10,9 @@
   "dependencies": {
     "@remotion/bundler": "4.0.255",
     "@remotion/cli": "4.0.255",
+    "@remotion/lottie": "^4.0.469",
     "@remotion/renderer": "4.0.255",
+    "lottie-web": "^5.13.0",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "remotion": "4.0.255"
