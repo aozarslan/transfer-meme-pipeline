@@ -21,10 +21,10 @@ export const ParallaxForeground: React.FC<Props> = ({ location, cameraX = 0, pro
   const frame = useCurrentFrame();
   if (!location) return null;
 
-  // Yakın katman 2x daha hızlı hareket eder
-  const nearX = cameraX * 2.2;
-  // Orta katman 1.3x
-  const midX = cameraX * 1.3;
+  // Yakın katman 3.5x daha hızlı hareket eder (kameraya tepki belirgin)
+  const nearX = cameraX * 3.5;
+  // Orta katman 2x
+  const midX = cameraX * 2.0;
 
   return (
     <AbsoluteFill style={{ pointerEvents: "none", zIndex: 8 }}>
