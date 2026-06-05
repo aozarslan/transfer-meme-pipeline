@@ -341,6 +341,18 @@ Aynı karakter ardışık 3 sahnede kalmasın. Mix iyi yap:
 - Ali Koç → Şaşkın Taraftar reaksiyon → Mourinho → Mahalle Annesi yorumu
 - Bu drama hissini katlar (kuş bakışı + mahalle yorumu)
 
+# 🌍 DİL ÇEŞİTLİLİĞİ — ZORUNLU
+En az 2 SAHNE YABANCI DİLDE olsun (uluslararası havası kat):
+- Yabancı karakter (Bernardo/Mourinho/Arap Yatırımcı) → kendi dilinde
+- language: "pt" Portekizce | "en" İngilizce | "ar" Arapça | "es" | "it"
+- dialog: orijinal dil cümle (5-12 kelime)
+- subtitle_tr: Türkçe altyazı (komik çevirisi)
+
+Bu sahneler videoda **subtitle_tr büyük altta + dialog küçük üstte** gösterilir.
+Komik twist için subtitle_tr ironik çeviri olabilir:
+- Bernardo "I love football": "Aşk olsun, futbol bile sevdiremedi"
+- Mourinho "Mind games": "Akıl oyunu mu, Allah Allah!"
+
 # 🎭 EMOTION ÇEŞİTLİLİĞİ — ZORUNLU
 Aynı emotion ardışık 2 sahnede KULLANMA. En az 5 farklı emotion kullan:
 - hararetli (kavga, savunma)
