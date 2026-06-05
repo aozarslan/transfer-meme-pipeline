@@ -43,14 +43,16 @@ type PoseInputs = {
  * sonra daha genel kurallar. İlk eşleşen kullanılır.
  */
 const POSE_RULES: Array<{ when: PoseInputs; pose: PoseOverride }> = [
+  // === Emotion'a göre genel filter — DAHA AGRESİF (EE batch)
+  // Önce spesifik kombolar, sonra emotion-only filter
   // === Yumruk ATMA — masada + hararetli ===
   {
     when: { action: "masa_yumrukluyor", emotion: "hararetli" },
     pose: {
-      scale: 1.08,
-      translateY: 12,
-      rotate: -2,
-      filter: "saturate(1.2) contrast(1.05)",
+      scale: 1.12,                                          // 1.08→1.12 daha büyük
+      translateY: 14,
+      rotate: -3,
+      filter: "saturate(1.4) contrast(1.15) hue-rotate(-5deg)", // kırmızımsı
       label: "rage-punch",
     },
   },
