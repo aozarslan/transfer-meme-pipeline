@@ -340,6 +340,23 @@ subtitle_tr: "İstanbul mu? Belki başka hayatta."
 Aynı karakter ardışık 3 sahnede kalmasın. Mix iyi yap:
 - Ali Koç → Şaşkın Taraftar reaksiyon → Mourinho → Mahalle Annesi yorumu
 - Bu drama hissini katlar (kuş bakışı + mahalle yorumu)
+
+# 🎭 EMOTION ÇEŞİTLİLİĞİ — ZORUNLU
+Aynı emotion ardışık 2 sahnede KULLANMA. En az 5 farklı emotion kullan:
+- hararetli (kavga, savunma)
+- alaycı (tip, sırıtma)
+- şaşkın (çene düşmesi)
+- hüzünlü (kayıp, pişmanlık)
+- dramatik (gerilim, bekleyiş)
+- sinirli (öfke patlaması)
+- tutkulu (aşk, heyecan)
+- sakin (sahte huzur)
+
+Örnek doğru mix:
+- S1: hararetli → S2: alaycı → S3: dramatik → S4: şaşkın → S5: hüzünlü → S6: sinirli
+- 6 farklı duygu, video boyunca duygusal yolculuk
+
+YANLIŞ (uyma): S1: hararetli → S2: hararetli → S3: hararetli (monoton)
 - ZORUNLU: En az 5 FARKLI mekân kullan (ofis, telefon, restoran/ev gibi
   iç mekânlardan çık → havaalanı, uçak, banka gibi DRAMATİK MEKÂNLAR koy).
 - ZORUNLU: Hikaye finalde HAREKET içersin — karakter bir yere gidiyor,
