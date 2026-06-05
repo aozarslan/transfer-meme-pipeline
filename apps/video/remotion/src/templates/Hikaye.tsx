@@ -582,14 +582,14 @@ const HikayeScene: React.FC<{
       }}>
         {scene.subtitle_tr ? (
           // Yabancı dil sahnesi: orijinal dil küçük üstte, TR altyazı büyük altta
-          <div style={{ width: "85%", textAlign: "center" }}>
+          <div style={{ width: "90%", textAlign: "center" }}>
             <div style={{
-              color: "rgba(255,255,255,0.8)",
-              fontSize: 34,
+              color: "rgba(255,255,255,0.9)",
+              fontSize: 42,
               fontStyle: "italic",
-              marginBottom: 16,
+              marginBottom: 24,
               textShadow: "0 2px 8px rgba(0,0,0,0.9)",
-              fontWeight: 500,
+              fontWeight: 600,
             }}>
               "{scene.dialog}"
             </div>
