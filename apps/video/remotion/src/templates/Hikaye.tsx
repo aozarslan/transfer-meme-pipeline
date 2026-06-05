@@ -174,6 +174,11 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
         );
       })}
 
+      {/* CTA — Son 90 frame "YORUM ⬇" pop-up */}
+      <Sequence from={Math.max(0, cumulative - 90)} durationInFrames={90}>
+        <CTAOverlay accent={accent} />
+      </Sequence>
+
       {/* Watermark */}
       <AbsoluteFill style={{
         justifyContent: "flex-start", alignItems: "flex-end", padding: 40, pointerEvents: "none", zIndex: 100,
@@ -638,4 +643,32 @@ const LOCATION_LABELS: Record<string, string> = {
   banka: "BANKA",
   sokak: "SOKAK",
   rop: "RÖPORTAJ",
+};
+
+// === CTA Overlay — son sahnede "YORUM ⬇" pop-up
+const CTAOverlay: React.FC<{ accent: string }> = ({ accent }) => {
+  const frame = useCurrentFrame();
+  const opacity = interpolate(frame, [0, 10, 80, 90], [0, 1, 1, 0], { extrapolateRight: "clamp" });
+  const bounce = 1 + Math.sin(frame / 6) * 0.08;
+  return (
+    <AbsoluteFill style={{
+      justifyContent: "flex-end", alignItems: "center", paddingBottom: 100,
+      pointerEvents: "none", zIndex: 95, opacity,
+    }}>
+      <div style={{
+        display: "flex", alignItems: "center", gap: 12,
+        background: `linear-gradient(135deg, ${accent} 0%, ${accent}cc 100%)`,
+        color: "#0f172a",
+        padding: "14px 28px",
+        borderRadius: 999,
+        fontSize: 28, fontWeight: 900,
+        boxShadow: `0 12px 32px rgba(0,0,0,0.6)`,
+        transform: `scale(${bounce})`,
+        letterSpacing: 1,
+      }}>
+        <span style={{ fontSize: 36 }}>👇</span>
+        YORUMLARDA GÖRELİM
+      </div>
+    </AbsoluteFill>
+  );
 };
