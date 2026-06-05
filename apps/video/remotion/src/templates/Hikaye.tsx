@@ -179,10 +179,22 @@ export const Hikaye: React.FC<ScenarioProps> = (props) => {
         justifyContent: "flex-start", alignItems: "flex-end", padding: 40, pointerEvents: "none", zIndex: 100,
       }}>
         <div style={{
-          color: "rgba(255,255,255,0.7)", fontSize: 32, fontWeight: 700,
-          textShadow: "0 2px 4px rgba(0,0,0,0.8)",
+          display: "flex", alignItems: "center", gap: 8,
+          background: "rgba(0,0,0,0.45)",
+          backdropFilter: "blur(10px)",
+          padding: "8px 16px",
+          borderRadius: 999,
+          border: `1.5px solid ${accent}55`,
+          boxShadow: `0 4px 16px rgba(0,0,0,0.4)`,
         }}>
-          @transferhaberleri
+          <span style={{ fontSize: 28 }}>⚽</span>
+          <div style={{
+            color: "#fff", fontSize: 28, fontWeight: 700,
+            textShadow: "0 2px 4px rgba(0,0,0,0.8)",
+            letterSpacing: 0.5,
+          }}>
+            @transferhaberleri
+          </div>
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
