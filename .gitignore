@@ -69,3 +69,11 @@ apps/video/remotion/out/
 *.log
 logs/
 .env.production
+
+# character artwork / reference photos are not distributed
+data/character_images/*
+!data/character_images/README.md
+data/character_references/*
+!data/character_references/README.md
+apps/video/remotion/public/character_images/*
+!apps/video/remotion/public/character_images/README.md

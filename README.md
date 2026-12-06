@@ -1,5 +1,9 @@
 # transferhaberleri
 
+> **English:** A fully automated content factory that turns Turkish football transfer news into viral AI meme shorts: RSS/scraper ingestion (22 sources) → semantic dedup and tagging → GPT-4o scenario writing → Remotion + edge-tts + ffmpeg rendering. FastAPI backend (70+ endpoints, SQLite), Next.js dashboard, Remotion video renderer.
+>
+> **Satire & assets:** everything the pipeline produces is satire/fiction. Character artwork and reference photos of real public figures are intentionally **not** included in this repository — supply your own assets under `data/character_images/` and `apps/video/remotion/public/character_images/`.
+
 Türkiye futbol transfer haberlerini AI ile **viral TikTok meme videolarına**
 dönüştüren tam-otomatik içerik fabrikası.
 
