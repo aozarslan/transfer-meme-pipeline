@@ -5,7 +5,7 @@ python-multipart==0.0.20
 pillow==11.1.0
 pydantic==2.10.4
 pydantic-settings==2.7.1
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 
 # HTTP & scraping
 httpx==0.28.1
