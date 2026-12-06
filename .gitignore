@@ -68,3 +68,4 @@ apps/video/remotion/out/
 # Logs
 *.log
 logs/
+.env.production
